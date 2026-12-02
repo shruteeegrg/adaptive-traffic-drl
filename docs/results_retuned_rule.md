@@ -54,5 +54,32 @@ Geometric mean waiting vs original rule: re-tuned rule -11.3%; new agent vs re-t
   `training_job.py`).
 - The tuning used 5 episodes per scenario, so the ranking among near-equal settings is noisy; the gain over the old settings
   is large and held on the untouched test pool.
-- The shipped agent learned from the old rule's demonstrations; retraining against the re-tuned rule is the next test.
 - Single junction, one lane per road, two phases; simulation only.
+
+## Retraining the agent against the re-tuned rule (generalist v3)
+
+The recipe `configs/dqn_v_dqfd_r2.yaml` takes the demonstrations from the re-tuned rule. Eight runs (4 seeds x 2 network sizes,
+300 episodes) were trained on the same client-style train pool and scored on the select pool (3 episodes per scenario, seeds
+20000+) against the re-tuned rule (4.03) and the fixed timer (8.83).
+
+| Run | Select waiting |
+|---|---|
+| h64_s1 | **4.11** |
+| h128_s1 | 4.27 |
+| h128_s2 | 4.28 |
+| h64_s0 | 4.33 |
+| h128_s3 | 4.49 |
+| h64_s3 | 4.57 |
+| h64_s2 | 5.63 |
+| h128_s0 | 5.88 |
+
+The best run, h64_s1 (4.11), is about 2% behind the re-tuned rule on the select pool; the spread between seeds is again large.
+It was run once on the 17 test scenarios (20 episodes, seeds 30000+; `results/comparisons/generalist_v3_test`):
+
+- v3 vs re-tuned rule: better in 2, tie or small in 13, worse in 2; geometric-mean waiting -5.4%.
+- v3 vs the shipped generalist v2: better in 0, worse in 3 (`preset_tidal_swing` 114.4 vs 96.6, `test_02` 142.5 vs 130.9, `test_03`
+  766.7 vs 724.6, all heavy traffic); geometric mean -4.2%, driven by light and medium scenarios where differences are small.
+
+**Decision:** generalist v2 stays the shipped agent. v3 is not better where it matters (heavy traffic), and a 4% geometric-mean
+gain from near-zero waits is not a practical gain. Across both training rounds the learned agent ties a well-tuned density rule
+on mixed traffic; it is not reliably better.
