@@ -6,7 +6,8 @@ how many phases) comes from a YAML config (see configs/intersection.yaml)
 rather than being hardcoded here -- pointing this at a different
 intersection means writing a new config, not editing this file.
 
-Action space: 0 = request "north_south_green", 1 = request "east_west_green".
+Action space: one action per green phase. By default 0 = "north_south_green", 1 = "east_west_green";
+with `phase_plan` in the config (see below) there is one action per listed phase.
 If the requested green differs from the currently active one, the
 environment inserts the yellow clearance phase automatically for
 `yellow_duration` seconds before switching -- an agent never selects
@@ -43,10 +44,17 @@ if "SUMO_HOME" in os.environ:
 
 import traci  # noqa: E402  (import after sys.path setup, see above)
 
-# Known limit: the two-phase layout is fixed in code, not read from the config. The junction, lanes, edges and
-# timings are config-driven, but a junction with a different phase layout needs these two tables changed.
+# Default layout (no `phase_plan` in the config): the network's own two-phase program, north-south together then
+# east-west together. Note that its "yellow" is the OTHER axis's yellow phase, so leaving an axis goes straight to red
+# for `yellow_duration` seconds (an all-red clearance). Earlier results depend on this, so it is left as it is.
 GREEN_PHASES = {0: 0, 1: 2}  # action -> tlLogic phase index (see intersection.yaml)
 YELLOW_FOR = {0: 3, 2: 1}    # green phase index -> the yellow phase that clears it
+
+# `phase_plan` in the config chooses another layout: a list of green phases, each a list of the approaches that
+# share it, e.g. [[north, south], [east, west]] (pairs) or [[east], [north], [west], [south]] (one road at a time,
+# the usual Kathmandu arrangement). The environment then builds the signal program itself, with a proper yellow
+# (`y` on the movements that were green) before every change.
+
 
 
 class TraciEnv:
@@ -83,7 +91,14 @@ class TraciEnv:
         self.approaches = self.config["approaches"]
         self.state_cfg = features.state_config(self.config)
         self.reward_cfg = features.reward_config(self.config)
-        self.n_actions = len(GREEN_PHASES)
+        self.phase_plan = self._check_plan(self.config.get("phase_plan"))
+        if self.phase_plan:
+            self._green_phases = [2 * i for i in range(len(self.phase_plan))]
+            self._yellow_for = {2 * i: 2 * i + 1 for i in range(len(self.phase_plan))}
+        else:
+            self._green_phases = [GREEN_PHASES[a] for a in sorted(GREEN_PHASES)]
+            self._yellow_for = dict(YELLOW_FOR)
+        self.n_actions = len(self._green_phases)
         self.state_size = features.state_size(self.state_cfg, len(self.approaches), self.n_actions)
         self._action = 0
         self._phase_elapsed = 0.0
@@ -92,6 +107,49 @@ class TraciEnv:
         self._current_green_phase = None  # tlLogic phase index currently active
         self._elapsed = 0.0
         self._reset_metrics()
+
+    def _check_plan(self, plan):
+        if not plan:
+            return None
+        names = [a["name"] for a in self.approaches]
+        plan = [list(g) for g in plan]
+        flat = [n for g in plan for n in g]
+        if len(plan) < 2 or sorted(flat) != sorted(names):
+            raise ValueError(f"phase_plan must give every approach {names} to exactly one phase "
+                             f"and have at least two phases, got {plan}")
+        return plan
+
+    def _install_program(self):
+        """Build the signal program for `phase_plan` from the junction's own links: for every green phase the
+        movements of its approaches are green (`G`; turns that cross an opposing green in the same phase are `g`,
+        give way), all others red; the yellow after it turns those green movements `y`."""
+        links = traci.trafficlight.getControlledLinks(self.tls_id)
+        edge_to_app = {a["incoming_edge"]: a["name"] for a in self.approaches}
+        owner = [edge_to_app.get(group[0][0].rsplit("_", 1)[0]) for group in links]
+        per_app = {}
+        for i, name in enumerate(owner):
+            per_app.setdefault(name, []).append(i)
+        greens, yellows = [], []
+        for group in self.phase_plan:
+            g, y = ["r"] * len(links), ["r"] * len(links)
+            for name in group:
+                idx = per_app.get(name, [])
+                for k, i in enumerate(idx):
+                    yields = len(group) > 1 and len(idx) == 4 and k >= 2      # left and U-turn give way to the opposing flow
+                    g[i] = "g" if yields else "G"
+                    y[i] = "y"
+            greens.append("".join(g))
+            yellows.append("".join(y))
+        phases = []
+        for g, y in zip(greens, yellows):
+            phases += [traci.trafficlight.Phase(1000, g), traci.trafficlight.Phase(1000, y)]
+        traci.trafficlight.setProgramLogic(self.tls_id, traci.trafficlight.Logic("plan", 0, 0, phases=phases))
+
+    def green_approaches(self, action: int) -> list:
+        """Names of the approaches that have green when `action` is the active phase."""
+        if self.phase_plan:
+            return list(self.phase_plan[action])
+        return ["north", "south"] if action == 0 else ["east", "west"]
 
     def _sumo_binary(self) -> str:
         return "sumo-gui" if self.gui else "sumo"
@@ -125,24 +183,26 @@ class TraciEnv:
         self._reset_metrics()
         self._step_cost = 0.0
 
-        # Start on the north-south green phase (action 0) by convention.
-        traci.trafficlight.setPhase(self.tls_id, GREEN_PHASES[0])
-        self._current_green_phase = GREEN_PHASES[0]
+        if self.phase_plan:
+            self._install_program()
+        # Start on the first green phase (action 0) by convention.
+        traci.trafficlight.setPhase(self.tls_id, self._green_phases[0])
+        self._current_green_phase = self._green_phases[0]
 
         return self._get_state()
 
     def step(self, action: int):
-        if action not in GREEN_PHASES:
-            raise ValueError(f"action must be one of {list(GREEN_PHASES)}, got {action}")
+        if not 0 <= action < self.n_actions:
+            raise ValueError(f"action must be one of {list(range(self.n_actions))}, got {action}")
 
-        requested_phase = GREEN_PHASES[action]
+        requested_phase = self._green_phases[action]
         switched = requested_phase != self._current_green_phase
         self._step_cost = 0.0  # cost accrued per simulated second over this decision
 
         if self._current_green_phase is not None and requested_phase != self._current_green_phase:
             # Switching green -- clear the intersection with a yellow phase
             # first rather than jumping straight to a conflicting green.
-            traci.trafficlight.setPhase(self.tls_id, YELLOW_FOR[self._current_green_phase])
+            traci.trafficlight.setPhase(self.tls_id, self._yellow_for[self._current_green_phase])
             self._advance(self.yellow_duration)
 
         traci.trafficlight.setPhase(self.tls_id, requested_phase)
@@ -169,7 +229,7 @@ class TraciEnv:
         self._arrived = 0           # vehicles that completed their trip
         self._departed = 0          # vehicles that entered the network
         self._switches = 0          # phase changes the agent caused
-        self._green_seconds = [0.0, 0.0]  # green time given to each action's phase
+        self._green_seconds = [0.0] * len(self._green_phases)  # green time given to each action's phase
         self._last_queues = [0] * len(self.approaches)  # halted vehicles per approach, latest second
         self._backlog_now = 0                           # vehicles waiting to enter, latest second
 
@@ -210,6 +270,7 @@ class TraciEnv:
             "backlog": self._backlog_now,
             "waiting": sum(self._last_queues) + self._backlog_now,
             "green": self._action,
+            "green_approaches": self.green_approaches(self._action),
             **self.metrics(),
         }
 
@@ -235,8 +296,14 @@ class TraciEnv:
             "throughput_per_hour": self._arrived * 3600.0 / elapsed,
             "arrived": self._arrived,
             "switches": self._switches,
-            "ns_green_fraction": self._green_seconds[0] / max(sum(self._green_seconds), 1e-9),
+            "ns_green_fraction": self._ns_green_fraction(),
         }
+
+    def _ns_green_fraction(self) -> float:
+        total = max(sum(self._green_seconds), 1e-9)
+        if not self.phase_plan:
+            return self._green_seconds[0] / total
+        return sum(s for s, g in zip(self._green_seconds, self.phase_plan) if {"north", "south"} & set(g)) / total
 
     def approach_vehicle_counts(self) -> list:
         """Vehicles currently on each approach edge, moving ones included (a detector-style count).

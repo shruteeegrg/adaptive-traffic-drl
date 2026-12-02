@@ -101,3 +101,43 @@ def test_generated_scenario_runs_in_sumo(tmp_path):
     m = env.metrics()
     env.close()
     assert m["arrived"] > 0
+
+
+def test_default_layout_is_the_original_pairs_with_no_extra_config(tmp_path):
+    res = intake.build_scenario(BASE, tmp_path)
+    assert res["layout"] == "pairs" and res["config_yaml"] is None
+    assert res["fixed_plan"] == [40.0, 40.0] and res["fixed_plan_given"] is False
+
+
+def test_one_road_at_a_time_writes_a_junction_config_and_a_plan_per_road(tmp_path):
+    from traffic_drl.config import load_config
+
+    spec = {**BASE, "phases": "one_road_at_a_time",
+            "current_plan": {"green_seconds": {"east": 40, "north": 30, "west": 40, "south": 30}}}
+    res = intake.build_scenario(spec, tmp_path)
+    assert res["layout"] == "one_road_at_a_time" and res["fixed_plan"] == [40, 30, 40, 30]
+    assert res["fixed_plan_given"] is True
+    assert load_config(res["config_yaml"])["phase_plan"] == [["east"], ["north"], ["west"], ["south"]]
+
+
+def test_one_number_means_the_same_green_for_every_road_and_pairs_take_their_first_road(tmp_path):
+    res = intake.build_scenario({**BASE, "phases": "one_road_at_a_time", "current_plan": {"green_seconds": 35}}, tmp_path)
+    assert res["fixed_plan"] == [35.0] * 4
+    res = intake.build_scenario({**BASE, "current_plan": {"green_seconds": {"north": 50, "east": 30, "south": 1, "west": 1}}},
+                                tmp_path / "p")
+    assert res["fixed_plan"] == [50.0, 30.0]          # north+south take north's value, east+west take east's
+
+
+@pytest.mark.parametrize("bad", [{"phases": "roundabout"}, {"current_plan": {"green_seconds": 1}},
+                                 {"current_plan": {"green_seconds": 400}}, {"current_plan": {"seconds": 40}},
+                                 {"current_plan": {"green_seconds": {"east": 40}}}, {"current_plan": 40}])
+def test_bad_layout_or_plan_is_rejected_with_a_message(bad, tmp_path):
+    with pytest.raises(intake.SpecError):
+        intake.build_scenario({**BASE, "phases": "one_road_at_a_time", **bad}, tmp_path)
+
+
+def test_load_counts_every_road_when_each_has_its_own_green():
+    flat = {"east": 450, "north": 450, "west": 450, "south": 450}
+    assert intake.preview({**BASE, "demand": flat})["summary"]["peak_load"] == pytest.approx(0.5)
+    one = intake.preview({**BASE, "demand": flat, "phases": "one_road_at_a_time"})["summary"]["peak_load"]
+    assert one == pytest.approx(1.0)

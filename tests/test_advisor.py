@@ -98,3 +98,28 @@ def test_end_to_end_on_a_generated_junction(tmp_path):
     assert advice["recommended"] in ("fixed", "rule") and advice["confidence"] == "preliminary"
     saved = json.load(open(tmp_path / "out" / "advice.json"))
     assert saved["headline"] == advice["headline"] and saved["settings"]
+
+
+def test_fixed_plan_settings_list_every_phase():
+    s = advisor.settings_for("fixed", ["fixed=fixed:40/30/40/30"])
+    assert s["green_seconds_per_phase"] == [40, 30, 40, 30]
+
+
+def test_end_to_end_on_a_one_road_at_a_time_junction_reports_the_baseline(tmp_path):
+    pytest.importorskip("traci")
+    from traffic_drl import intake
+
+    spec = {"name": "kt", "demand": {"east": 150, "north": 300, "west": 150, "south": 300}, "phases": "one_road_at_a_time",
+            "current_plan": {"green_seconds": {"east": 40, "north": 40, "west": 40, "south": 40}}}
+    built = intake.build_scenario(spec, tmp_path / "scenario")
+    advice = advisor.advise(built["scenario_yaml"], str(tmp_path / "out"), config=built["config_yaml"], episodes=2,
+                            log=lambda *_: None, fixed_plan=built["fixed_plan"], plan_given=True, layout=built["layout"])
+    b = advice["baseline"]
+    assert b["layout"] == "one_road_at_a_time" and b["given_by_client"] is True
+    assert b["green_seconds"] == [40, 40, 40, 40] and b["cycle_seconds"] == 172
+    assert b["red_seconds"] == [129, 129, 129, 129]
+    assert any("four signal phases" in c for c in advice["caveats"])
+    from traffic_drl import report
+
+    html = report.render_report(advice)
+    assert "The plan we compared against" in html and "as you entered it" in html and "129 s" in html

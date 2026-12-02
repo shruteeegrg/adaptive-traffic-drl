@@ -150,3 +150,10 @@ a.cta{display:inline-block;text-decoration:none}
 }
 @media (max-width:560px){.traincfg .row{grid-template-columns:1fr 1fr 40px}.traincfg .row label{grid-column:1/-1}.row.mix{grid-template-columns:120px 1fr 44px}.junction{min-height:360px}.num input{width:62px}.row{grid-template-columns:80px 1fr 46px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* signal layout and the junction's current plan */
+.greens { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.greens label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted, #5d6b78); }
+.greens input { width: 100%; padding: 6px 8px; border: 1px solid var(--line, #cfd6d2); border-radius: 6px; font: inherit; color: inherit; background: transparent; }
+#layoutcard h4 { margin: 12px 0 0; font-size: 13px; font-weight: 600; }
+#layoutcard .seg { margin-bottom: 8px; flex-wrap: wrap; }

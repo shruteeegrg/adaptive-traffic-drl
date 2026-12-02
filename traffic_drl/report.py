@@ -123,6 +123,20 @@ def _evidence_table(evidence: list) -> str:
             "<th class='n'>Signal switches</th><th>Verdict</th></tr>" + "".join(rows) + "</table>")
 
 
+def _baseline(b: dict) -> str:
+    """The plan everything was compared with: the client's own, or the 40 s default."""
+    if not b:
+        return ""
+    names = [" + ".join(p) for p in b["phases"]]
+    rows = "".join(f"<tr><td>{_e(n)}</td><td>{g:g} s</td><td>{r:g} s</td></tr>"
+                   for n, g, r in zip(names, b["green_seconds"], b["red_seconds"]))
+    who = ("The junction's current timing plan, as you entered it" if b.get("given_by_client")
+           else "A standard fixed timer (you did not enter your current plan, so this is an assumption: replace it with the real one)")
+    return (f"<h2>The plan we compared against</h2><p>{_e(who)}. Cycle length {b['cycle_seconds']:g} s "
+            f"including {len(names)} yellow clearances of 3 s.</p>"
+            f"<table><tr><th>Phase (roads with green)</th><th>Green</th><th>Red wait</th></tr>{rows}</table>")
+
+
 def render_report(advice: dict) -> str:
     ctx = advice.get("context", {})
     title = ctx.get("name") or advice.get("scenario", "junction")
@@ -140,6 +154,7 @@ def render_report(advice: dict) -> str:
 <p><span class="tag">Confidence: {_e(advice['confidence'])}</span></p><ul>{reasons}</ul></div>
 {notes}
 <h2>What we assumed about your traffic</h2>{_assumptions(ctx)}
+{_baseline(advice.get('baseline'))}
 <h2>What we found</h2>
 <p>Every controller was run on exactly the same simulated traffic, {n} times, on random seeds nobody tuned on. "Vehicles waiting"
 counts vehicles halted at the junction plus any queueing to enter it, averaged over the run.</p>
@@ -162,7 +177,7 @@ controller is only recommended over the density rule if it beats the rule by the
 def _LIMIT_TEXT() -> set:
     from traffic_drl import advisor
 
-    return set(advisor.LIMITS)
+    return set(advisor.ALL_LIMITS)
 
 
 def write_report(advice: dict, path: str) -> str:

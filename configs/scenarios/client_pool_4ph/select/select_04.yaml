@@ -1,0 +1,3 @@
+name: select_04
+description: uneven pattern, heavy axis about 1268 veh/h (halved for one_road_at_a_time)
+route_file: select_04.rou.xml

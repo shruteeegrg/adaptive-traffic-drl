@@ -1,0 +1,6 @@
+# dqn_v_dqfd.yaml for a junction that serves one road at a time (east, north, west, south in turn), the usual
+# arrangement at a Kathmandu junction. See traci_env.py (`phase_plan`).
+extends: dqn_v_dqfd.yaml
+name: intersection_dqn_v_dqfd_4ph
+
+phase_plan: [[east], [north], [west], [south]]
