@@ -74,7 +74,7 @@ def run_sweep(env, config: dict, grid: dict, seeds, episodes: int, out_dir: str,
             original_reward = {k: env.reward_cfg[k] for k in reward_params} if reward_params else {}
             if reward_params:
                 env.reward_cfg.update(reward_params)
-            agent = DQNAgent.from_config(cfg, state_dim=state_dim)
+            agent = DQNAgent.from_config(cfg, state_dim=state_dim, n_actions=getattr(env, "n_actions", 2))
             if verbose:
                 print(f"[{si}/{len(settings)}] {run_id}")
             history = {}

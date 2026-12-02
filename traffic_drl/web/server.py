@@ -28,7 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from traffic_drl import demo_core as core
-from traffic_drl import intake
+from traffic_drl import intake, layouts
 from traffic_drl import training_job as tj
 
 STATIC = Path(__file__).with_name("static")
@@ -42,6 +42,8 @@ class Traffic(BaseModel):
     swap: bool = False
     mix_pct: dict = Field(default_factory=dict)         # {"motorcycle": %, "car": %, "bus": %, "goods": %}
     turns_pct: dict = Field(default_factory=dict)       # {"left": %, "right": %}
+    phases: str = "pairs"                               # how the signal runs: "pairs" | "one_road_at_a_time"
+    current_green: dict = Field(default_factory=dict)   # the junction's present green seconds per road
 
 
 class CompareIn(BaseModel):
@@ -71,7 +73,8 @@ def _safe(identifier: str) -> str:
 
 def _spec(t: Traffic, name: str = "my_junction") -> dict:
     rates = {a: float(t.rates.get(a, 0) or 0) for a in intake.APPROACHES}
-    return core.custom_spec(name, rates, t.minutes, t.swap, t.mix_pct, t.turns_pct)
+    return core.custom_spec(name, rates, t.minutes, t.swap, t.mix_pct, t.turns_pct, t.phases,
+                            {a: t.current_green[a] for a in intake.APPROACHES if a in t.current_green} or None)
 
 
 def create_app() -> FastAPI:
@@ -111,7 +114,15 @@ def create_app() -> FastAPI:
             return JSONResponse({"error": str(e)}, status_code=422)
         (d / "spec.yaml").write_text(yaml.safe_dump(spec, sort_keys=False))
         (d / "context.json").write_text(json.dumps(built["context"]))
-        return {"id": sid, "summary": built["summary"], "advisories": built["advisories"]}
+        junction = {"layout": built["layout"], "config_yaml": built["config_yaml"], "fixed_plan": built["fixed_plan"],
+                    "fixed_plan_given": built["fixed_plan_given"]}
+        (d / "junction.json").write_text(json.dumps(junction))
+        return {"id": sid, "summary": built["summary"], "advisories": built["advisories"], "layout": built["layout"],
+                "baseline": {"green_seconds": built["fixed_plan"], **layouts.cycle_summary(built["fixed_plan"])}}
+
+    def junction_of(d: Path) -> dict:
+        p = d / "junction.json"
+        return json.loads(p.read_text()) if p.exists() else {"layout": "pairs", "config_yaml": None, "fixed_plan": None}
 
     def scenario_dir(sid: str) -> Path:
         d = tj.workspace() / "web" / "scenarios" / _safe(sid)
@@ -165,17 +176,21 @@ def create_app() -> FastAPI:
     @app.post("/api/compare")
     def compare_start(c: CompareIn):
         d = scenario_dir(c.scenario_id)
-        checkpoint = agent_path(c.agent_id)
+        junction = junction_of(d)
+        pairs = junction["layout"] == "pairs"
+        checkpoint = agent_path(c.agent_id) if pairs else ""      # no learned agent yet for the other layouts
+        plan = "/".join(f"{g:g}" for g in junction["fixed_plan"]) if junction.get("fixed_plan") else None
         rid = uuid.uuid4().hex[:10]
         out = web_dir("compare", rid)
         files, procs = {}, {}
         with lock:
             for old in runs.values():
                 stop(old)
-            for key in core.KEYS:
+            for key in (core.KEYS if pairs else [k for k in core.KEYS if k != "dqn"]):
                 files[key] = (str(out / f"{key}.jsonl"), str(out / f"{key}.err"))
                 cmd = core.build_run_command(key, str(d / "my_junction.yaml"), checkpoint, c.seed,
-                                             SPEEDS.get(c.speed, SPEEDS["normal"]), files[key][0])
+                                             SPEEDS.get(c.speed, SPEEDS["normal"]), files[key][0],
+                                             config=junction["config_yaml"], green=plan)
                 procs[key] = core.launch(cmd, files[key][1])
             runs[rid] = {"files": files, "procs": procs}
         return {"id": rid}
@@ -187,7 +202,7 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "unknown run")
         since = {"fixed": fixed, "rule": rule, "dqn": dqn}
         events, counts, done, failed = {}, {}, True, None
-        for key in core.KEYS:
+        for key in run["files"]:
             path, err = run["files"][key]
             all_events, _ = core.read_new_events(path, 0)
             events[key], counts[key] = all_events[since[key]:], len(all_events)
@@ -202,15 +217,17 @@ def create_app() -> FastAPI:
     @app.post("/api/evaluate")
     def evaluate_start(e: EvaluateIn):
         d = scenario_dir(e.scenario_id)
-        checkpoint = agent_path(e.agent_id)
+        pairs = junction_of(d)["layout"] == "pairs"
+        checkpoint = agent_path(e.agent_id) if pairs else None
         episodes = min(max(int(e.episodes), 5), 200)
         eid = uuid.uuid4().hex[:10]
         out = web_dir("evals", eid)
         cmd = [sys.executable, "-m", "traffic_drl.cli", "advise", "--spec", str(d / "spec.yaml"),
-               "--episodes", str(episodes), "--out-dir", str(out / "out"),
-               "--dqn", f"dqn={checkpoint}@{core.ROOT / core.config_for(checkpoint)}"]
+               "--episodes", str(episodes), "--out-dir", str(out / "out")]
+        if checkpoint:
+            cmd += ["--dqn", f"dqn={checkpoint}@{core.ROOT / core.config_for(checkpoint)}"]
         proc = subprocess.Popen(cmd, cwd=str(core.ROOT), stdout=open(out / "job.log", "w"), stderr=subprocess.STDOUT)
-        evals[eid] = {"dir": out, "proc": proc, "episodes": episodes}
+        evals[eid] = {"dir": out, "proc": proc, "episodes": episodes, "total": 3 if checkpoint else 2}
         return {"id": eid}
 
     @app.get("/api/evaluate/{eid}")
@@ -223,7 +240,7 @@ def create_app() -> FastAPI:
         code = ev["proc"].poll()
         advice_path = ev["dir"] / "out" / "advice.json"
         if code is None:
-            return {"state": "running", "finished": finished, "total": 3, "episodes": ev["episodes"]}
+            return {"state": "running", "finished": finished, "total": ev["total"], "episodes": ev["episodes"]}
         if code == 0 and advice_path.exists():
             advice = json.loads(advice_path.read_text())
             advice.pop("table_markdown", None)
@@ -242,6 +259,8 @@ def create_app() -> FastAPI:
     @app.post("/api/train")
     def train_start(t: TrainIn):
         d = scenario_dir(t.scenario_id)
+        if junction_of(d)["layout"] != "pairs":
+            raise HTTPException(400, "Training your own agent is only available for the pairs layout so far.")
         episodes = min(max(int(t.episodes), 2), 300)
         job_dir, _ = tj.start_job(str(d / "my_junction.yaml"), name="my_junction", episodes=episodes,
                                   seeds=tuple(range(min(max(int(t.seeds), 1), 6))))

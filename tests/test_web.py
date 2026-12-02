@@ -62,7 +62,7 @@ def test_agents_listed_without_paths(client):
 
 
 def test_live_comparison_streams_events_from_the_three_controllers(client, monkeypatch):
-    def fake_command(controller, scenario_yaml, checkpoint, seed, delay, out_path):
+    def fake_command(controller, scenario_yaml, checkpoint, seed, delay, out_path, **_):
         return [sys.executable, FAKE_RUN, "--out", out_path, "--controller", controller]
 
     monkeypatch.setattr(core, "build_run_command", fake_command)
@@ -83,7 +83,7 @@ def test_live_comparison_streams_events_from_the_three_controllers(client, monke
 
 
 def test_comparison_failure_is_reported_not_hidden(client, monkeypatch):
-    monkeypatch.setattr(core, "build_run_command", lambda c, s, k, seed, d, out: [sys.executable, FAKE_RUN, "--out", out, "--controller", c, "--fail"])
+    monkeypatch.setattr(core, "build_run_command", lambda c, s, k, seed, d, out, **_: [sys.executable, FAKE_RUN, "--out", out, "--controller", c, "--fail"])
     sid = client.post("/api/scenario", json=TRAFFIC).json()["id"]
     run = client.post("/api/compare", json={"scenario_id": sid}).json()
     for _ in range(100):
@@ -108,3 +108,43 @@ def test_training_job_status_result_and_cancel(client, tmp_path):
     assert done["agent_id"] == f"job:{job.name}" and done["result"]["chosen_seed"] == 0
     # a finished job's agent is offered in the agent list
     assert any(a["id"] == f"job:{job.name}" for a in client.get("/api/agents").json()["agents"])
+
+
+ONE_ROAD = {**TRAFFIC, "rates": {"east": 150, "north": 300, "west": 150, "south": 300}, "phases": "one_road_at_a_time",
+            "current_green": {"east": 40, "north": 40, "west": 40, "south": 40}}
+
+
+def test_one_road_scenario_reports_layout_and_the_cycle(client):
+    r = client.post("/api/scenario", json=ONE_ROAD).json()
+    assert r["layout"] == "one_road_at_a_time"
+    assert r["baseline"]["green_seconds"] == [40, 40, 40, 40]
+    assert r["baseline"]["cycle_seconds"] == 172 and r["baseline"]["red_seconds"][0] == 129
+
+
+def test_bad_layout_is_a_422(client):
+    assert client.post("/api/scenario", json={**ONE_ROAD, "phases": "roundabout"}).status_code == 422
+
+
+def test_one_road_comparison_has_no_agent_and_passes_the_junction_config_and_plan(client, monkeypatch):
+    seen = {}
+
+    def fake_command(controller, scenario_yaml, checkpoint, seed, delay, out_path, config=None, green=None):
+        seen[controller] = (config, green)
+        return [sys.executable, FAKE_RUN, "--out", out_path, "--controller", controller]
+
+    monkeypatch.setattr(core, "build_run_command", fake_command)
+    sid = client.post("/api/scenario", json=ONE_ROAD).json()["id"]
+    run = client.post("/api/compare", json={"scenario_id": sid, "speed": "fast"}).json()
+    assert set(seen) == {"fixed", "rule"}                                   # no learned agent for this layout yet
+    assert seen["fixed"][0].endswith(".junction.yaml") and seen["fixed"][1] == "40/40/40/40"
+    for _ in range(100):
+        last = client.get(f"/api/compare/{run['id']}").json()
+        if last["done"] or last["failed"]:
+            break
+        time.sleep(0.1)
+    assert last["done"] and set(last["events"]) == {"fixed", "rule"}
+
+
+def test_training_is_refused_for_the_one_road_layout(client):
+    sid = client.post("/api/scenario", json=ONE_ROAD).json()["id"]
+    assert client.post("/api/train", json={"scenario_id": sid}).status_code == 400

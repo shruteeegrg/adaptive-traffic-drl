@@ -19,7 +19,7 @@ import math
 import os
 import random
 
-from traffic_drl import intake
+from traffic_drl import intake, layouts
 
 KINDS = ("balanced", "uneven", "flipping")
 RATE_RANGE = (80.0, 1300.0)      # veh/h on the heavier axis, log-uniform: quiet to near capacity
@@ -48,6 +48,25 @@ def _mix(rng: random.Random):
            "bus": rng.uniform(0.02, 0.15), "goods": rng.uniform(0.02, 0.15)}
     total = sum(raw.values())
     return {k: round(v / total, 4) for k, v in raw.items()}
+
+
+def for_layout(specs: list, layout: str) -> list:
+    """The same patterns for another signal layout. With one road at a time every road needs its own green, so a
+    junction carries about half the per-road demand of the pairs layout at the same load (critical flow ratio):
+    rates are halved, and the layout is recorded in the spec."""
+    if layout == layouts.DEFAULT_LAYOUT:
+        return specs
+    out = []
+    for s in specs:
+        s = json.loads(json.dumps(s))
+        periods = s["demand"] if isinstance(s["demand"], list) else [s["demand"]]
+        for p in periods:
+            for a in intake.APPROACHES:
+                p[a] = max(10, int(round(p[a] * 0.5, -1)))
+        s["phases"] = layout
+        s["description"] = s.get("description", "") + f" (halved for {layout})"
+        out.append(s)
+    return out
 
 
 def draw_specs(count: int, seed: int, prefix: str) -> list:
@@ -84,7 +103,12 @@ def preset_specs() -> list:
 def write_pool(out_dir: str, specs: list) -> list:
     """Write each spec as a scenario (yaml + route file) into `out_dir`, plus specs.json; returns the scenario yaml paths."""
     os.makedirs(out_dir, exist_ok=True)
-    paths = [intake.build_scenario(s, out_dir)["scenario_yaml"] for s in specs]
+    paths = []
+    for s in specs:
+        built = intake.build_scenario(s, out_dir)
+        if built["config_yaml"]:        # a pool shares one environment config (configs/dqn_v_dqfd_4ph.yaml), not one per scenario
+            os.remove(built["config_yaml"])
+        paths.append(built["scenario_yaml"])
     with open(os.path.join(out_dir, "specs.json"), "w") as f:
         json.dump(specs, f, indent=1)
     return paths

@@ -12,7 +12,7 @@ const TYPES = [
 ];
 const CONTROLLERS = [
   { key: "fixed", name: "Fixed timer", color: "#8a8985", sub: "Alternates every 40 seconds, whatever the traffic does." },
-  { key: "rule", name: "Density rule", color: "#eb6834", sub: "Counts vehicles on each road and gives green to the busier one." },
+  { key: "rule", name: "Density rule", color: "#eb6834", sub: "Counts vehicles on each road, skips a road nobody is waiting on, and ends each green early when the road empties." },
   { key: "dqn", name: "Trained agent", color: "#2a78d6", sub: "A neural network that learned its policy in the simulator." },
 ];
 const PRESETS = [
@@ -22,8 +22,11 @@ const PRESETS = [
   { name: "Near capacity", rates: { north: 850, east: 850, south: 850, west: 850 }, swap: false },
   { name: "Quiet period", rates: { north: 120, east: 120, south: 120, west: 120 }, swap: false },
 ];
+const ORDER = ["east", "north", "west", "south"], YELLOW = 3;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const DEFAULTS = {
-  rates: { north: 600, east: 400, south: 600, west: 400 },
+  phases: "one_road_at_a_time", green: { east: 40, north: 40, west: 40, south: 40 },
+  rates: { north: 300, east: 200, south: 300, west: 200 },
   mix: { motorcycle: 62, car: 22, bus: 8, goods: 8 },
   turns: { left: 10, right: 10 }, minutes: 30, swap: false,
 };
@@ -65,6 +68,7 @@ function goStep(n) {
     b.classList.toggle("done", k < n && k <= state.unlocked);
   });
   window.scrollTo({ top: 0 });
+  if (n === 4) syncTrainUI();
   if (n === 1) startJunction(); else stopJunction();
 }
 function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#steps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
@@ -72,7 +76,33 @@ $("#steps").addEventListener("click", (e) => { const b = e.target.closest("butto
 
 /* ───────────── step 1: traffic ───────────── */
 function payload() {
-  return { rates: state.t.rates, minutes: state.t.minutes, swap: state.t.swap, mix_pct: state.t.mix, turns_pct: state.t.turns };
+  return { rates: state.t.rates, minutes: state.t.minutes, swap: state.t.swap, mix_pct: state.t.mix, turns_pct: state.t.turns,
+           phases: state.t.phases, current_green: state.t.green };
+}
+const isPairs = () => state.t.phases === "pairs";
+const activeControllers = () => (isPairs() ? CONTROLLERS : CONTROLLERS.filter((c) => c.key !== "dqn"));
+function phaseList() {
+  return isPairs() ? [{ key: "north", label: "North + South" }, { key: "east", label: "East + West" }]
+    : ORDER.map((a) => ({ key: a, label: cap(a) }));
+}
+function planText() {
+  const g = phaseList().map((p) => state.t.green[p.key]), cycle = g.reduce((a, b) => a + b, 0) + YELLOW * g.length;
+  const reds = g.map((v) => cycle - v - YELLOW), lo = Math.min(...reds), hi = Math.max(...reds);
+  return { cycle, reds: lo === hi ? `${lo} s` : `${lo} to ${hi} s`, greens: g.join(" / ") };
+}
+function renderCycle() {
+  const p = planText();
+  $("#cycle").textContent = `One full cycle takes ${p.cycle} s (including ${YELLOW} s of yellow after each green). A road waits about ${p.reds} on red.`;
+}
+function renderLayout() {
+  $$("#layout button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.t.phases));
+  $("#layouthint").textContent = isPairs() ? "North and south have green together, then east and west have green together."
+    : "Each road has its own green in turn (east, north, west, south). This is the usual arrangement at a Kathmandu junction.";
+  $("#greens").innerHTML = phaseList().map((p) => `<label>${p.label}<input type="number" min="5" max="180" step="1" data-k="${p.key}" value="${state.t.green[p.key]}"></label>`).join("");
+  $$("#greens input").forEach((i) => i.addEventListener("input", () => {
+    state.t.green[i.dataset.k] = Math.max(5, Math.min(180, +i.value || 5)); renderCycle(); changed();
+  }));
+  renderCycle();
 }
 function renderMix() {
   const total = Object.values(state.t.mix).reduce((a, b) => a + b, 0) || 1;
@@ -89,6 +119,7 @@ function renderMix() {
 }
 function syncInputs() {
   APPROACHES.forEach((a) => { $("#r-" + a).value = state.t.rates[a]; });
+  renderLayout();
   $("#t-left").value = state.t.turns.left; $("#t-right").value = state.t.turns.right;
   $("#o-t-left").textContent = state.t.turns.left + "%"; $("#o-t-right").textContent = state.t.turns.right + "%";
   $("#minutes").value = state.t.minutes; $("#o-minutes").textContent = state.t.minutes + " min";
@@ -118,10 +149,12 @@ function bindTraffic() {
   $("#presets").innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.name}</button>`).join("");
   $("#presets").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return; const p = PRESETS[+b.dataset.i];
-    Object.assign(state.t, { rates: { ...p.rates }, swap: p.swap, mix: { ...DEFAULTS.mix }, turns: { ...DEFAULTS.turns }, minutes: 30 });
+    const rates = Object.fromEntries(Object.entries(p.rates).map(([k, v]) => [k, isPairs() ? v : Math.round(v / 20) * 10]));   // one road at a time carries about half the volume per road
+    Object.assign(state.t, { rates, swap: p.swap, mix: { ...DEFAULTS.mix }, turns: { ...DEFAULTS.turns }, minutes: 30 });
     syncInputs(); state.dirty = true; preview(); store.set({ t: state.t });
     $$("#presets button").forEach((x) => x.classList.toggle("on", x === b));
   });
+  $("#layout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderLayout(); changed(); });
   APPROACHES.forEach((a) => {
     const input = $("#r-" + a);
     input.addEventListener("input", () => { state.t.rates[a] = Math.max(0, Math.min(1500, +input.value || 0)); changed(); });
@@ -181,16 +214,16 @@ function drawJunction(dt) {
 
 /* ───────────── step 2: live comparison ───────────── */
 function buildTrio() {
-  $("#trio").innerHTML = CONTROLLERS.map((c) => `
+  $("#trio").innerHTML = activeControllers().map((c) => `
     <div class="card ctl" id="ctl-${c.key}">
-      <h2><i style="background:${c.color}"></i>${c.name}</h2><p class="sub">${c.sub}</p>
-      <div class="lamps"><div class="lamp" data-g="0">North–South</div><div class="lamp" data-g="1">East–West</div></div>
+      <h2><i style="background:${c.color}"></i>${c.key === "fixed" ? "Current plan (fixed timer)" : c.name}</h2><p class="sub">${c.key === "fixed" ? `Repeats ${planText().greens} s of green per phase, whatever the traffic does.` : c.sub}</p>
+      <div class="lamps"><div class="lamp">Waiting to start</div></div>
       <div class="jsvg"></div>
       <div class="metrics"><div><b data-m="waiting">–</b><span>waiting now</span></div><div><b data-m="arrived">–</b><span>served</span></div><div><b data-m="switches">–</b><span>switches</span></div></div>
     </div>`).join("");
-  $("#legend").innerHTML = CONTROLLERS.map((c) => `<span><i class="sw" style="background:${c.color}"></i>${c.name}</span>`).join("");
+  $("#legend").innerHTML = activeControllers().map((c) => `<span><i class="sw" style="background:${c.color}"></i>${c.name}</span>`).join("");
 }
-function junctionSVG(names, queues, green, color, cap = 12) {
+function junctionSVG(names, queues, green, color, cap = 12, greenNames = null) {
   const size = 300, mid = 150, half = 22, car = 8, step = 10, lane = 11;
   const away = { east: [[1, 0], 1], north: [[0, -1], 0], west: [[-1, 0], 1], south: [[0, 1], 0] };
   const labelAt = { east: [size - 6, mid + 44, "end"], north: [mid + 30, 14, "start"], west: [6, mid - 34, "start"], south: [mid - 30, size - 8, "end"] };
@@ -201,32 +234,33 @@ function junctionSVG(names, queues, green, color, cap = 12) {
   names.forEach((n, i) => {
     if (!away[n]) return; const [[ux, uy], grp] = away[n], px = uy, py = -ux, q = queues[i] || 0;
     for (let k = 0; k < Math.min(q, cap); k++) { const d = half + 6 + k * step; o += `<rect x="${(mid + ux * d + px * lane - car / 2).toFixed(0)}" y="${(mid + uy * d + py * lane - car / 2).toFixed(0)}" width="${car}" height="${car}" rx="2" fill="${color}" stroke="#fff" stroke-width="1"/>`; }
-    o += `<circle cx="${mid + ux * (half + 1) + px * lane}" cy="${mid + uy * (half + 1) + py * lane}" r="5" fill="${green === grp ? "#1e9e5a" : "#c0392b"}" stroke="#fff" stroke-width="1.5"/>`;
+    o += `<circle cx="${mid + ux * (half + 1) + px * lane}" cy="${mid + uy * (half + 1) + py * lane}" r="5" fill="${(greenNames ? greenNames.includes(n) : green === grp) ? "#1e9e5a" : "#c0392b"}" stroke="#fff" stroke-width="1.5"/>`;
     const [tx, ty, an] = labelAt[n]; o += `<text x="${tx}" y="${ty}" font-size="11" fill="#12202e" text-anchor="${an}">${n[0].toUpperCase() + n.slice(1)}: ${q}</text>`;
   });
   return o + "</svg>";
 }
-function drawLamps(card, green) {
-  $$(".lamp", card).forEach((l) => { const on = +l.dataset.g === green; l.style.background = on ? "#1e9e5a" : "#c0392b"; l.textContent = (+l.dataset.g ? "East–West " : "North–South ") + (on ? "GREEN" : "RED"); });
+function drawLamps(card, green, greenNames) {
+  const names = greenNames || (green === 0 ? ["north", "south"] : ["east", "west"]);
+  $$(".lamp", card).forEach((l) => { l.style.background = "#1e9e5a"; l.textContent = "GREEN: " + names.map(cap).join(" + "); });
 }
 function drawWaitChart(series, total) {
   const W = 900, H = 262, L = 46, R = 14, T = 12, B = 46;
-  const maxY = Math.max(10, ...CONTROLLERS.flatMap((c) => series[c.key].map((p) => p.w))) * 1.1, maxX = (total || 1800) / 60;
+  const maxY = Math.max(10, ...activeControllers().flatMap((c) => series[c.key].map((p) => p.w))) * 1.1, maxX = (total || 1800) / 60;
   const x = (m) => L + (W - L - R) * m / maxX, y = (v) => H - B - (H - T - B) * v / maxY;
   let o = "";
   for (let i = 0; i <= 4; i++) { const v = maxY * i / 4; o += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e9e7"/><text x="${L - 8}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="#5d6b78">${Math.round(v)}</text>`; }
   for (let m = 0; m <= maxX; m += maxX > 20 ? 5 : 2.5) o += `<text x="${x(m)}" y="${H - 28}" font-size="12" text-anchor="middle" fill="#5d6b78">${m}</text>`;
   o += `<text x="${(L + W - R) / 2}" y="${H - 6}" font-size="12" text-anchor="middle" fill="#5d6b78">simulated minutes</text>`;
-  CONTROLLERS.forEach((c) => { const pts = series[c.key]; if (pts.length) o += `<polyline fill="none" stroke="${c.color}" stroke-width="2.4" stroke-linejoin="round" points="${pts.map((p) => x(p.t / 60).toFixed(1) + "," + y(p.w).toFixed(1)).join(" ")}"/>`; });
+  activeControllers().forEach((c) => { const pts = series[c.key]; if (pts.length) o += `<polyline fill="none" stroke="${c.color}" stroke-width="2.4" stroke-linejoin="round" points="${pts.map((p) => x(p.t / 60).toFixed(1) + "," + y(p.w).toFixed(1)).join(" ")}"/>`; });
   $("#wait").innerHTML = o;
 }
 function verdictText(fin) {
-  const f = fin.fixed.mean_total_waiting, r = fin.rule.mean_total_waiting, d = fin.dqn.mean_total_waiting, pct = (a, b) => Math.round(Math.abs(a - b) / Math.max(b, 1e-9) * 100);
+  const f = fin.fixed.mean_total_waiting, r = fin.rule.mean_total_waiting, d = fin.dqn ? fin.dqn.mean_total_waiting : null, pct = (a, b) => Math.round(Math.abs(a - b) / Math.max(b, 1e-9) * 100);
   const lines = [];
   if (f < 0.5 && r < 0.5) lines.push("Traffic was so light that every controller kept vehicles moving; there is nothing to separate them.");
   else lines.push(r < f * 0.95 ? `The density rule had <b>${pct(r, f)}% fewer vehicles waiting</b> than the fixed timer (${num(r)} vs ${num(f)}).`
     : r > f * 1.05 ? `Here the fixed timer did better than the density rule (${num(f)} vs ${num(r)} vehicles waiting).` : `The density rule and the fixed timer were about level (${num(r)} vs ${num(f)}).`);
-  lines.push(Math.abs(d - r) < Math.max(0.05 * r, 2) ? `The trained agent and the density rule are about level here (${num(d)} vs ${num(r)}).`
+  if (d !== null) lines.push(Math.abs(d - r) < Math.max(0.05 * r, 2) ? `The trained agent and the density rule are about level here (${num(d)} vs ${num(r)}).`
     : d < r ? `The trained agent had <b>${pct(d, r)}% fewer vehicles waiting</b> than the density rule (${num(d)} vs ${num(r)}).` : `Here the density rule did better: the trained agent had ${pct(d, r)}% more vehicles waiting (${num(d)} vs ${num(r)}).`);
   return `<p>${lines.join("</p><p>")}</p><small>One run is a single sample. The next step repeats it on fresh random traffic and tests the differences.</small>`;
 }
@@ -237,14 +271,14 @@ async function ensureScenario() {
 async function startCompare() {
   clearInterval(state.poll); $("#goEval").disabled = true; $("#verdict").hidden = true; $("#runstatus").textContent = "Starting the simulator…";
   const series = { fixed: [], rule: [], dqn: [] }, last = {}, counts = { fixed: 0, rule: 0, dqn: 0 }; let names = ["east", "north", "west", "south"], total = 1800;
-  buildTrio(); drawWaitChart(series, total);
+  buildTrio(); drawWaitChart(series, total); syncAgentUI();
   let run;
   try { await ensureScenario(); run = await api("/api/compare", { body: { scenario_id: state.scenarioId, agent_id: state.agentId, seed: 40000 + state.seedCounter++ * 7, speed: state.speed } }); }
   catch (e) { $("#runstatus").textContent = ""; toast("Could not start the comparison: " + e.message); return; }
   unlock(4); unlock(2); goStepButtons();
   const tick = async () => {
     let r; try { r = await api(`/api/compare/${run.id}?fixed=${counts.fixed}&rule=${counts.rule}&dqn=${counts.dqn}`); } catch (e) { clearInterval(state.poll); toast(e.message); return; }
-    CONTROLLERS.forEach((c) => {
+    activeControllers().forEach((c) => {
       counts[c.key] = r.counts[c.key];
       r.events[c.key].forEach((ev) => {
         if (ev.event === "start") { names = ev.approaches; total = ev.episode_length; return; }
@@ -252,7 +286,7 @@ async function startCompare() {
       });
       const ev = last[c.key], card = $("#ctl-" + c.key);
       if (ev) {
-        $(".jsvg", card).innerHTML = junctionSVG(names, ev.queues, ev.green, c.color); drawLamps(card, ev.green);
+        $(".jsvg", card).innerHTML = junctionSVG(names, ev.queues, ev.green, c.color, 12, ev.green_approaches); drawLamps(card, ev.green, ev.green_approaches);
         $('[data-m="waiting"]', card).textContent = ev.waiting; $('[data-m="arrived"]', card).textContent = ev.arrived; $('[data-m="switches"]', card).textContent = ev.switches;
       }
     });
@@ -266,6 +300,19 @@ async function startCompare() {
     }
   };
   state.poll = setInterval(tick, 220); tick();
+}
+function syncAgentUI() {
+  const pairs = isPairs(), sel = $("#agent").closest("label");
+  if (sel) sel.style.display = pairs ? "" : "none";
+  $("#comparetitle").textContent = pairs ? "Three controllers, the same traffic" : "Your current plan against the density rule, same traffic";
+  if (!pairs) $("#agentnote").textContent = "No learned agent for this layout yet: your current plan is compared with the density rule.";
+  else { const a = state.agents.find((x) => x.id === state.agentId); $("#agentnote").textContent = a ? a.note : ""; }
+}
+function syncTrainUI() {
+  const pairs = isPairs();
+  $("#startTrain").disabled = !pairs;
+  if (!pairs) $("#tr-est").textContent = "Training your own agent is only available for the 'opposite roads together' layout so far. For one road at a time, the density rule is the recommendation.";
+  else trainEstimate();
 }
 function goStepButtons() { $$("#steps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
 async function loadAgents(selectId) {
@@ -299,6 +346,12 @@ function barChart(evidence, recommended) {
   return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="#5d6b78">average vehicles waiting (lower is better; line is the 95% confidence interval)</text></svg>`;
 }
 function pTxt(p) { return p === null || p === "" || p === undefined ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
+function baselineLine(b) {
+  if (!b) return "";
+  const who = b.given_by_client ? "your current plan" : "a standard 40 s timer (you did not enter your current plan, so this is an assumption)";
+  const lo = Math.min(...b.red_seconds), hi = Math.max(...b.red_seconds);
+  return `<p class="hint" style="margin-bottom:10px">Compared against ${who}: green ${b.green_seconds.join(" / ")} s, cycle ${b.cycle_seconds} s, each road waits ${lo === hi ? lo : lo + " to " + hi} s on red.</p>`;
+}
 function renderResult(r) {
   const a = r.advice, ctrl = (c) => (c === "fixed" ? "Fixed timer (current)" : c === "rule" ? "Density rule" : "Trained agent");
   const rows = a.evidence.map((e) => `<tr><td>${ctrl(e.controller)}</td><td class="n">${num(e.mean_waiting)} ± ${num(e.ci95)}</td><td class="n">${e.controller === "fixed" ? "—" : (e.change_vs_fixed_pct > 0 ? "+" : "") + num(e.change_vs_fixed_pct) + "%"}</td><td class="n">${e.controller === "fixed" ? "—" : pTxt(e.p_welch)}</td><td class="n">${num(e.wait_per_vehicle_s)}</td><td class="n">${Math.round(e.vehicles_per_hour)}</td><td>${e.controller === "fixed" ? "current practice" : e.verdict}</td></tr>`).join("");
@@ -306,7 +359,7 @@ function renderResult(r) {
   const root = $("#evalresult");
   root.innerHTML = `<div class="result">
     <div class="card headline"><div class="big"></div><span class="tag"></span><ul></ul></div>
-    <div class="card"><h3>What we found</h3>${barChart(a.evidence, a.recommended)}
+    <div class="card"><h3>What we found</h3>${baselineLine(a.baseline)}${barChart(a.evidence, a.recommended)}
       <div style="overflow-x:auto"><table><tr><th>Controller</th><th class="n">Vehicles waiting</th><th class="n">Change vs fixed</th><th class="n">p-value</th><th class="n">Wait / vehicle (s)</th><th class="n">Vehicles / hour</th><th>Verdict</th></tr>${rows}</table></div>
       <p class="hint" style="margin-top:8px">Better means statistically significant (p &lt; 0.05) and at least 5% and 2 vehicles waiting.</p></div>
     <div class="cols"><div class="card"><h3>What to apply</h3><p><b></b></p><table class="kv">${settings}</table></div>
@@ -321,7 +374,7 @@ function renderResult(r) {
 }
 async function startEval() {
   $("#evalcfg").hidden = true; $("#evalresult").hidden = true; $("#evalprogress").hidden = false;
-  $("#chips").innerHTML = CONTROLLERS.map((c) => `<span class="chip" data-k="${c.key}">${c.name}</span>`).join("");
+  $("#chips").innerHTML = activeControllers().map((c) => `<span class="chip" data-k="${c.key}">${c.name}</span>`).join("");
   $("#evalbar").style.width = "0"; $("#evaltext").textContent = "Starting…";
   let run;
   try { await ensureScenario(); run = await api("/api/evaluate", { body: { scenario_id: state.scenarioId, agent_id: state.agentId, episodes: state.evalRuns } }); }
