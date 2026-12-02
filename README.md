@@ -28,7 +28,7 @@ pip install -e ".[sumo]"               # the [sumo] extra installs the SUMO simu
 traffic-drl serve                      # Signal Studio, the client web app: build traffic, compare live, get a verdict and report, train an agent (needs SUMO)
 traffic-drl demo                       # the earlier Streamlit demo: fixed timer vs density rule vs DQN, side by side (needs SUMO)
 traffic-drl compare --config configs/dqn_v_dqfd.yaml --scenarios tidal,rush_hour \
-    --controller fixed --controller "rule=actuated:min=10,max=40,ratio=4,gap=0" \
+    --controller fixed --controller "rule=actuated:min=5,max=40,ratio=1.5,gap=1" \
     --controller dqn=dqn:models/dqfd_rush_s2.npz@configs/dqn_v_dqfd.yaml \
     --reference rule --episodes 100 --seed-base 30000
 ```
@@ -46,11 +46,11 @@ episodes on seeds nobody trained or tuned on; the full table with every trained 
   16 cells of a demand-by-unevenness grid, by 20 to 98% (`figures/report/regime_map.png`).
 - A **DQN trained from the rule's demonstrations** (frozen demonstration buffer plus a margin loss) matches the rule, and in
   heavy, uneven or near-capacity traffic some agents are 5 to 14% better. This is seed-dependent: other agents tie or are a few percent worse.
-- A **single model for every demand pattern**: trained on cars-only traffic it did not match the rule on unseen demand (negative result). Retrained on client-style traffic (mixed vehicles, turning, quiet to near capacity) the generalist v2 is never significantly worse than the rule on 17 held-out scenarios and better in 6, with caveats on seed luck and on a rule tuned for cars only (`docs/results_generalist_v2.md`).
+- A **single model for every demand pattern**: trained on cars-only traffic it did not match the rule on unseen demand (negative result). Retrained on client-style traffic (mixed vehicles, turning, quiet to near capacity) the generalist v2 beat the original cars-only-tuned rule in 6 of 17 held-out scenarios, but that rule was mis-tuned for mixed traffic: re-tuned, the rule is 11% better and the agent is only 1% ahead of it (better in 4, worse in 1). The honest claim is that the agent matches a well-tuned rule (`docs/results_generalist_v2.md`, `docs/results_retuned_rule.md`).
 - Plain DQN training was unstable and lost to the rule; the demonstrations are what made it reliable.
 
 Limits: one junction, one lane per road, two phases (the phase layout is fixed in code, so a different junction layout needs `GREEN_PHASES` changed); the vehicle mix (62% motorcycles, 22% cars, 8% buses, 8% light goods)
-is an assumption to be checked against its source; motorcycles queue in single file; the rule was tuned on cars-only traffic.
+is an assumption to be checked against its source; motorcycles queue in single file; the density rule's results in `docs/results_final.md` use settings tuned on cars-only traffic; for mixed client traffic the rule is re-tuned (`min=5, max=40, ratio=1.5, gap=1`).
 
 ## Repository structure
 

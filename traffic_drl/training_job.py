@@ -102,7 +102,7 @@ def _reference_scores(env, config: dict, episodes: int) -> dict:
     from traffic_drl import compare
 
     out = {}
-    for label, kind, arg in (("fixed", "fixed", "40"), ("rule", "actuated", "min=10,max=40,ratio=4,gap=0")):
+    for label, kind, arg in (("fixed", "fixed", "40"), ("rule", "actuated", "min=5,max=40,ratio=1.5,gap=1")):
         agent = compare.build_agent(kind, arg, config, env)
         runs = []
         for _ in range(episodes):

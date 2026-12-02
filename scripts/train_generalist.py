@@ -50,6 +50,7 @@ def main():
     ap.add_argument("--config", default=os.path.join(ROOT, "configs", "dqn_v_dqfd.yaml"))
     ap.add_argument("--pool", default=os.path.join(ROOT, "configs", "scenarios", "client_pool"))
     ap.add_argument("--pretrain-episodes", type=int, default=60)
+    ap.add_argument("--rule", default="min=10,max=40,ratio=4,gap=0", help="density-rule settings used as the reference in result.json")
     args = ap.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)
@@ -97,7 +98,7 @@ def main():
         agent.load(best_path)
         env.close()
         final = score_on_select(make_sel_env, agent, cfg, episodes=3, seed_base=RANKING_SEED_BASE)
-        refs = {"rule": score_on_select(make_sel_env, None, cfg, "actuated", "min=10,max=40,ratio=4,gap=0", 3, RANKING_SEED_BASE),
+        refs = {"rule": score_on_select(make_sel_env, None, cfg, "actuated", args.rule, 3, RANKING_SEED_BASE),
                 "fixed": score_on_select(make_sel_env, None, cfg, "fixed", "40", 3, RANKING_SEED_BASE)}
         result = {"seed": args.seed, "hidden": args.hidden, "episodes": args.episodes, "best_episode": best_ep,
                   "final_select_waiting": final["mean_total_waiting"],

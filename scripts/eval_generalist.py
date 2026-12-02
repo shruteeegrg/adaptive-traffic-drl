@@ -37,11 +37,15 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--pool", default="configs/scenarios/client_pool/test")
+    ap.add_argument("--old", default=OLD, help="the agent shown as 'old' (default: the cars-only generalist)")
+    ap.add_argument("--rule2", help="a second density-rule spec (e.g. re-tuned settings), scored as 'rule2' alongside the original")
     args = ap.parse_args()
 
     scenarios = sorted(p for p in os.listdir(os.path.join(ROOT, args.pool)) if p.endswith(".yaml"))
     controllers = ["--controller", "fixed=fixed:40", "--controller", "rule=actuated:min=10,max=40,ratio=4,gap=0",
-                   "--controller", f"old=dqn:{OLD}@{CONFIG}", "--controller", f"new=dqn:{os.path.abspath(args.candidate)}@{CONFIG}"]
+                   "--controller", f"old=dqn:{os.path.abspath(args.old)}@{CONFIG}", "--controller", f"new=dqn:{os.path.abspath(args.candidate)}@{CONFIG}"]
+    if args.rule2:
+        controllers += ["--controller", f"rule2={args.rule2}"]
     running, queue = [], list(scenarios)
     while queue or running:
         running = [(n, p) for n, p in running if p.poll() is None]
@@ -56,7 +60,7 @@ def main():
                                                    stderr=subprocess.STDOUT)))
         time.sleep(2)
 
-    labels = ("fixed", "rule", "old", "new")
+    labels = ("fixed", "rule", "old", "new") + (("rule2",) if args.rule2 else ())
     rows, per = [], {}
     for name in scenarios:
         out = os.path.join(args.out_dir, name[:-5])
@@ -67,6 +71,11 @@ def main():
         verdict = compare.verdict(stats.mean(vals["old"]), stats.mean(vals["new"]), new_vs_old["p"], 0.05, 2.0)
         per[name[:-5]] = {"mean": {c: stats.mean(vals[c]) for c in labels}, "verdict_vs_rule": {c: by[c]["verdict"] for c in labels},
                           "new_vs_old": verdict}
+        if args.rule2:
+            per[name[:-5]]["new_vs_rule2"] = compare.verdict(stats.mean(vals["rule2"]), stats.mean(vals["new"]),
+                                                             stats.welch_t_test(vals["new"], vals["rule2"])["p"], 0.05, 2.0)
+            per[name[:-5]]["rule2_vs_rule"] = compare.verdict(stats.mean(vals["rule"]), stats.mean(vals["rule2"]),
+                                                              stats.welch_t_test(vals["rule2"], vals["rule"])["p"], 0.05, 2.0)
         rows.append((name[:-5], per[name[:-5]]))
 
     def gmean_ratio(c, ref):
@@ -89,6 +98,18 @@ def main():
               "", "Geometric mean change in waiting (relative to the rule): "
               f"fixed {gmean_ratio('fixed', 'rule'):+.1%}, old generalist {gmean_ratio('old', 'rule'):+.1%}, new agent {gmean_ratio('new', 'rule'):+.1%}.",
               f"New agent vs old generalist: {gmean_ratio('new', 'old'):+.1%}."]
+    if args.rule2:
+        t2 = lambda key, w: sum(1 for _, v in rows if v[key] == w)    # noqa: E731
+        lines += ["", f"Re-tuned rule ({args.rule2}):",
+                  "| Scenario | Rule | Re-tuned rule | New agent | Re-tuned vs rule | New vs re-tuned |", "|---|---|---|---|---|---|"]
+        lines += [f"| {n} | {v['mean']['rule']:.1f} | {v['mean']['rule2']:.1f} | {v['mean']['new']:.1f} | {v['rule2_vs_rule']} | {v['new_vs_rule2']} |"
+                  for n, v in rows]
+        lines += ["", f"Re-tuned rule vs original rule: better in {t2('rule2_vs_rule', 'better')}, tie or small in "
+                  f"{t2('rule2_vs_rule', 'tie') + t2('rule2_vs_rule', 'small')}, worse in {t2('rule2_vs_rule', 'worse')}.",
+                  f"New agent vs re-tuned rule: better in {t2('new_vs_rule2', 'better')}, tie or small in "
+                  f"{t2('new_vs_rule2', 'tie') + t2('new_vs_rule2', 'small')}, worse in {t2('new_vs_rule2', 'worse')}.",
+                  f"Geometric mean waiting vs original rule: re-tuned rule {gmean_ratio('rule2', 'rule'):+.1%}; "
+                  f"new agent vs re-tuned rule {gmean_ratio('new', 'rule2'):+.1%}."]
     with open(os.path.join(args.out_dir, "summary.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     with open(os.path.join(args.out_dir, "summary.json"), "w") as f:
