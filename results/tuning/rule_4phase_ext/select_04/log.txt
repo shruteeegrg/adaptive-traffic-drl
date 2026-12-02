@@ -1,0 +1,244 @@
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: fixed done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max40_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max40_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max40_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max40_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max90_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max90_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max90_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max90_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max120_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max120_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max120_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max120_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max150_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max150_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max150_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min5_max150_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max40_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max40_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max40_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max40_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max90_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max90_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max90_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max90_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max120_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max120_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max120_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max120_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max150_r4_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max150_r4_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max150_r6_g0 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: a_min10_max150_r6_g1 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: f_green10 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: f_green15 done (5 episodes)
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+ Retrying in 1 seconds
+  select_04: f_green20 done (5 episodes)
+
+ranked by geometric-mean waiting (lower is better):
+  a_min5_max150_r4_g1                65.21   select_04=65.2
+  a_min5_max150_r4_g0                65.40   select_04=65.4
+  a_min10_max150_r4_g1               66.35   select_04=66.3
+  a_min10_max150_r4_g0               66.45   select_04=66.5
+  a_min10_max150_r6_g1               68.83   select_04=68.8
+  a_min5_max150_r6_g1                68.83   select_04=68.8
+  a_min10_max120_r4_g0               69.10   select_04=69.1
+  a_min10_max150_r6_g0               69.28   select_04=69.3
+  a_min5_max150_r6_g0                69.28   select_04=69.3
+  a_min10_max120_r4_g1               69.34   select_04=69.3
+  a_min5_max120_r4_g1                69.36   select_04=69.4
+  a_min5_max120_r4_g0                69.47   select_04=69.5
+
+best single actuated setting (all scenarios): a_min5_max150_r4_g1
+
+best per scenario:
+Traceback (most recent call last):
+  File "/Users/shrutigurung/Desktop/adaptive-traffic-drl/scripts/tune_actuated.py", line 80, in <module>
+    main()
+    ~~~~^^
+  File "/Users/shrutigurung/Desktop/adaptive-traffic-drl/scripts/tune_actuated.py", line 61, in main
+    a = min((c for c in by_ctrl if is_act(c)), key=lambda c: by_ctrl[c][sc])
+  File "/Users/shrutigurung/Desktop/adaptive-traffic-drl/scripts/tune_actuated.py", line 61, in <lambda>
+    a = min((c for c in by_ctrl if is_act(c)), key=lambda c: by_ctrl[c][sc])
+                                                             ~~~~~~~~~~^^^^
+KeyError: 'configs/scenarios/client_pool_4ph/select/select_04.yaml'

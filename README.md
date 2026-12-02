@@ -47,9 +47,10 @@ episodes on seeds nobody trained or tuned on; the full table with every trained 
 - A **DQN trained from the rule's demonstrations** (frozen demonstration buffer plus a margin loss) matches the rule, and in
   heavy, uneven or near-capacity traffic some agents are 5 to 14% better. This is seed-dependent: other agents tie or are a few percent worse.
 - A **single model for every demand pattern**: trained on cars-only traffic it did not match the rule on unseen demand (negative result). Retrained on client-style traffic (mixed vehicles, turning, quiet to near capacity) the generalist v2 beat the original cars-only-tuned rule in 6 of 17 held-out scenarios, but that rule was mis-tuned for mixed traffic: re-tuned, the rule is 11% better and the agent is only 1% ahead of it (better in 4, worse in 1). The honest claim is that the agent matches a well-tuned rule (`docs/results_generalist_v2.md`, `docs/results_retuned_rule.md`).
+- **One road at a time** (the usual Kathmandu arrangement, about 40 s green and 120 s red per road): the density rule, re-tuned for this layout, beats the 40 s-per-road plan in all 17 held-out scenarios (-68% waiting on average) and the best fixed plan in 7 (`docs/results_four_phase.md`).
 - Plain DQN training was unstable and lost to the rule; the demonstrations are what made it reliable.
 
-Limits: one junction, one lane per road, two phases (the phase layout is fixed in code, so a different junction layout needs `GREEN_PHASES` changed); the vehicle mix (62% motorcycles, 22% cars, 8% buses, 8% light goods)
+Limits: one junction, one lane per road, two signal layouts (opposite roads together, or one road at a time as at most Kathmandu junctions; see `docs/results_four_phase.md`; learned agents exist for the first only; no pedestrians); the vehicle mix (62% motorcycles, 22% cars, 8% buses, 8% light goods)
 is an assumption to be checked against its source; motorcycles queue in single file; the density rule's results in `docs/results_final.md` use settings tuned on cars-only traffic; for mixed client traffic the rule is re-tuned (`min=5, max=40, ratio=1.5, gap=1`).
 
 ## Repository structure
