@@ -219,8 +219,9 @@ def _train(args) -> int:
     return 0
 
 
-# The density rule tuned on selection seeds (results/tuning/actuated); the same settings every comparison uses.
-ACTUATED_DEFAULTS = {"min_green": 10.0, "max_green": 40.0, "ratio": 4.0, "gap_queue": 0.0}
+# The density rule tuned on mixed client-style traffic, selection seeds (results/tuning/rule_mixed). The earlier cars-only
+# tuning (results/tuning/actuated) was min=10,max=40,ratio=4,gap=0.
+ACTUATED_DEFAULTS = {"min_green": 5.0, "max_green": 40.0, "ratio": 1.5, "gap_queue": 1.0}
 
 
 def _run(args) -> int:
