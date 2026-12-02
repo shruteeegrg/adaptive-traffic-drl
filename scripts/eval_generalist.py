@@ -37,12 +37,13 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--pool", default="configs/scenarios/client_pool/test")
+    ap.add_argument("--old", default=OLD, help="the agent shown as 'old' (default: the cars-only generalist)")
     ap.add_argument("--rule2", help="a second density-rule spec (e.g. re-tuned settings), scored as 'rule2' alongside the original")
     args = ap.parse_args()
 
     scenarios = sorted(p for p in os.listdir(os.path.join(ROOT, args.pool)) if p.endswith(".yaml"))
     controllers = ["--controller", "fixed=fixed:40", "--controller", "rule=actuated:min=10,max=40,ratio=4,gap=0",
-                   "--controller", f"old=dqn:{OLD}@{CONFIG}", "--controller", f"new=dqn:{os.path.abspath(args.candidate)}@{CONFIG}"]
+                   "--controller", f"old=dqn:{os.path.abspath(args.old)}@{CONFIG}", "--controller", f"new=dqn:{os.path.abspath(args.candidate)}@{CONFIG}"]
     if args.rule2:
         controllers += ["--controller", f"rule2={args.rule2}"]
     running, queue = [], list(scenarios)

@@ -1,0 +1,9 @@
+# dqn_v_dqfd.yaml with the demonstrations taken from the density rule re-tuned on mixed client-style traffic
+# (min green 5 s, max green 40 s, ratio 1.5, gap 1; results/tuning/rule_mixed) instead of the cars-only settings.
+#   python scripts/train_generalist.py --config configs/dqn_v_dqfd_r2.yaml --rule "min=5,max=40,ratio=1.5,gap=1" ...
+extends: dqn_v_dqfd.yaml
+name: intersection_dqn_v_dqfd_r2
+
+dqn:
+  pretrain:
+    teacher: {min: 5, max: 40, ratio: 1.5, gap: 1}
