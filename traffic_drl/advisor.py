@@ -20,7 +20,7 @@ from traffic_drl import compare, layouts, stats
 FIXED_LABEL, RULE_LABEL, DQN_LABEL = "fixed", "rule", "dqn"
 DEFAULT_CONFIG = "configs/dqn_v_dqfd.yaml"
 DEFAULT_FIXED_GREEN = 40
-DEFAULT_RULE = {"min": 5, "max": 40, "ratio": 1.5, "gap": 1}   # tuned on mixed client-style traffic (results/tuning/rule_mixed)
+DEFAULT_RULE = layouts.DEFAULT_RULES[layouts.DEFAULT_LAYOUT]   # tuned on mixed client-style traffic (results/tuning/rule_mixed)
 MIN_EPISODES_FOR_CONFIDENCE = 30
 FIRM_EPISODES = 100
 def limits(layout: str = layouts.DEFAULT_LAYOUT) -> list:
@@ -39,8 +39,8 @@ LIMITS = limits()
 ALL_LIMITS = {text for layout in layouts.LAYOUTS for text in limits(layout)}
 
 
-def rule_spec(params: dict = None) -> str:
-    p = {**DEFAULT_RULE, **(params or {})}
+def rule_spec(params: dict = None, layout: str = layouts.DEFAULT_LAYOUT) -> str:
+    p = {**layouts.DEFAULT_RULES[layout], **(params or {})}
     return "actuated:" + ",".join(f"{k}={p[k]}" for k in ("min", "max", "ratio", "gap"))
 
 
@@ -150,7 +150,7 @@ def advise(scenario_yaml: str, out_dir: str, config: str = DEFAULT_CONFIG, episo
     """Run the candidates on `scenario_yaml` and return the Advice dict (also written to out_dir/advice.json).
     `dqn` maps a label to a checkpoint ('path' or 'path@config'): only agents trained for this junction's
     demand belong here; a model trained on other traffic is not a fair candidate."""
-    controllers = [f"{FIXED_LABEL}=fixed:{_fixed_arg(fixed_green, fixed_plan)}", f"{RULE_LABEL}={rule_spec(rule_params)}"]
+    controllers = [f"{FIXED_LABEL}=fixed:{_fixed_arg(fixed_green, fixed_plan)}", f"{RULE_LABEL}={rule_spec(rule_params, layout)}"]
     for label, ckpt in (dqn or {}).items():
         if not label.startswith(DQN_LABEL):
             raise ValueError(f"learned-controller labels must start with '{DQN_LABEL}', got '{label}'")

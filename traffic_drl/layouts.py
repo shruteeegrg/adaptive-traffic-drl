@@ -21,7 +21,7 @@ YELLOW_SECONDS = 3.0      # the simulator's yellow clearance between phases
 # pairs, results/tuning/rule_4phase for one road at a time).
 DEFAULT_RULES = {
     "pairs": {"min": 5, "max": 40, "ratio": 1.5, "gap": 1},
-    "one_road_at_a_time": {"min": 5, "max": 40, "ratio": 1.5, "gap": 1},     # placeholder until tuned
+    "one_road_at_a_time": {"min": 5, "max": 90, "ratio": 4, "gap": 1},
 }
 
 
