@@ -12,14 +12,19 @@ of green (the yellow clearance is inserted by the environment on the switch).
 
 
 class FixedTimeAgent:
-    def __init__(self, green_steps: int = 42, n_actions: int = 2):
+    def __init__(self, green_steps=42, n_actions: int = 2):
+        """`green_steps` is one number for every phase, or a list with one number per phase (a plan such as
+        40 s for one road and 30 s for the next)."""
         self.green_steps = green_steps
-        self.n_actions = n_actions
+        self.n_actions = len(green_steps) if isinstance(green_steps, (list, tuple)) else n_actions
         self._phase = 0
         self._count = 0
 
+    def _steps(self) -> int:
+        return self.green_steps[self._phase] if isinstance(self.green_steps, (list, tuple)) else self.green_steps
+
     def act(self, state=None, greedy: bool = True) -> int:
-        if self._count >= self.green_steps:
+        if self._count >= self._steps():
             self._phase = (self._phase + 1) % self.n_actions
             self._count = 0
         self._count += 1
