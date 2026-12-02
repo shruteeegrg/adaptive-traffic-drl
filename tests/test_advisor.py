@@ -82,7 +82,7 @@ def test_settings():
     controllers = ["fixed=fixed:40", f"rule={advisor.rule_spec({'max': 50})}", "dqn=dqn:models/x.npz@configs/c.yaml"]
     assert advisor.settings_for("fixed", controllers)["green_seconds_per_direction"] == 40
     rule = advisor.settings_for("rule", controllers)
-    assert rule["maximum_green_seconds"] == 50 and rule["minimum_green_seconds"] == 10
+    assert rule["maximum_green_seconds"] == 50 and rule["minimum_green_seconds"] == advisor.DEFAULT_RULE["min"]
     assert advisor.settings_for("dqn", controllers)["model_file"] == "models/x.npz"
 
 
