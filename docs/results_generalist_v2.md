@@ -68,8 +68,8 @@ New agent vs old generalist: -25.5%.
 - **Seed luck is real.** Only 3 of the 8 trained runs scored within 1% of the rule or better on the select pool; the others
   were up to 16% worse. The shipped agent is the best of 8 chosen on the select pool, and the test pool is independent of
   that choice, but a freshly trained seed should be expected to vary. This is why training jobs train several seeds.
-- **The rule was tuned on cars-only traffic.** Several large gaps (for example `preset_balanced`, 34.7 vs 9.8) are in mixed-fleet
-  traffic where the rule's settings were not tuned. Part of the agent's advantage may be a mis-tuned rule rather than a
-  better policy. Re-tuning the rule on mixed traffic and repeating the comparison is the fair next test.
+- **The rule was tuned on cars-only traffic, and that mattered.** Re-tuned on mixed traffic (`docs/results_retuned_rule.md`) the
+  rule improves by 11.3% on this same test pool, and the agent's lead over it shrinks from 12.3% to 1.2% (better in 4, worse in 1).
+  The comparison against the original rule above is kept for the record; the fair benchmark is the re-tuned rule.
 - Most light-traffic scenarios are ties: every controller keeps vehicles moving, so differences are below the practical floor.
 - Single junction, one lane per road, two phases; simulation only.
