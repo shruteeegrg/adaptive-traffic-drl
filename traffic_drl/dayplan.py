@@ -1,0 +1,189 @@
+"""A timing recommendation for every period of the day, in the style of Google's Green Light: look at how the traffic
+changes through the day and suggest, per period, a change an engineer can apply and then check.
+
+For each period (night, morning peak, midday, ...), on that period's own counts:
+
+  1. Candidate fixed plans are built the way a traffic engineer retimes a signal: the cycle length is chosen from a
+     few options and the green is split between the phases in proportion to each phase's traffic (Webster style).
+     They are scored on selection seeds (20000+); the best one, if it beats the current plan there, is the
+     "retimed" plan. A fixed plan needs no detectors, so it can be programmed as a time-of-day schedule.
+  2. The current plan, the retimed plan and the density rule are compared on fresh test seeds (30000+).
+  3. Two recommendations: WITHOUT detectors (keep the current plan or use the retimed fixed plan) and WITH detectors
+     (the density rule, only if it clearly beats the best fixed option).
+
+Periods are independent simulations of 30 minutes each, so they run in parallel processes. Everything that decides is
+a pure function (`webster_plan`, `candidate_plans`, `recommend_period`, `day_summary`) so it can be tested without SUMO.
+"""
+
+import json
+import os
+from concurrent.futures import ProcessPoolExecutor
+
+from traffic_drl import compare, layouts, stats
+
+CYCLES = (60, 90, 120, 160)               # candidate cycle lengths in seconds
+TUNE_SEED, EVAL_SEED = 20000, 30000       # selection seeds for choosing the retimed plan, test seeds for judging it
+MIN_GREEN, MAX_GREEN = 5.0, 180.0
+FIRM_EPISODES, MIN_EPISODES = 100, 30
+
+
+def webster_plan(rates: dict, layout: str, cycle: float, yellow: float = layouts.YELLOW_SECONDS, min_green: float = 10.0) -> list:
+    """Green seconds per phase for a cycle length, split in proportion to each phase's critical traffic (the heavier
+    road of a phase), never below `min_green`."""
+    phases = layouts.LAYOUTS[layout]
+    flows = [max(rates[a] for a in group) for group in phases]
+    total = sum(flows) or 1.0
+    usable = cycle - yellow * len(phases)
+    greens = [max(min_green, usable * f / total) for f in flows]
+    scale = usable / sum(greens)
+    greens = [min(MAX_GREEN, max(MIN_GREEN, round(g * scale))) for g in greens]
+    return [float(g) for g in greens]
+
+
+def candidate_plans(rates: dict, layout: str, current: list) -> list:
+    """[(label, greens)]: the proportional plan for each cycle length, without duplicates of each other or of `current`."""
+    seen, out = {tuple(current)}, []
+    for cycle in CYCLES:
+        greens = webster_plan(rates, layout, cycle)
+        if tuple(greens) not in seen:
+            seen.add(tuple(greens))
+            out.append((f"cycle{cycle}", greens))
+    return out
+
+
+def fixed_arg(greens) -> str:
+    return "/".join(f"{g:g}" for g in greens)
+
+
+def _verdict(candidate: list, reference: list) -> str:
+    p = stats.welch_t_test(candidate, reference)["p"]
+    return compare.verdict(stats.mean(reference), stats.mean(candidate), p, 0.05, compare.MIN_ABS[compare.PRIMARY])
+
+
+def _pct(new: float, old: float) -> float:
+    return 100.0 * (new - old) / old if old else 0.0
+
+
+def recommend_period(values: dict) -> dict:
+    """`values` maps 'current', 'rule' and optionally 'retimed' to the per-run mean waiting (same traffic for all).
+    Returns what to do without detectors and with detectors, each with the change against the current plan."""
+    cur = values["current"]
+    ev = {"current": {"mean": stats.mean(cur), "verdict": "reference"}}
+    for label in ("retimed", "rule"):
+        if label in values:
+            ev[label] = {"mean": stats.mean(values[label]), "verdict": _verdict(values[label], cur),
+                         "change_pct": _pct(stats.mean(values[label]), stats.mean(cur))}
+    no_det = "retimed" if "retimed" in values and ev["retimed"]["verdict"] == "better" else "current"
+    with_det = no_det
+    if "rule" in values:
+        ref = values[no_det]
+        if _verdict(values["rule"], ref) == "better":
+            with_det = "rule"
+    out = {"evidence": ev}
+    for key, choice in (("without_detectors", no_det), ("with_detectors", with_det)):
+        out[key] = {"choice": choice, "mean": ev[choice]["mean"],
+                    "change_pct": 0.0 if choice == "current" else ev[choice]["change_pct"]}
+    return out
+
+
+def day_summary(periods: list) -> dict:
+    """Average vehicles waiting over the day (weighted by hours when every period has them, else equally), under the
+    current plan, the recommended fixed plans and the density rule."""
+    if all(p.get("weight_hours") for p in periods):
+        weights = [p["weight_hours"] for p in periods]
+    else:
+        weights = [1.0] * len(periods)
+    total = sum(weights)
+
+    def avg(f):
+        return sum(w * f(p) for w, p in zip(weights, periods)) / total
+
+    cur = avg(lambda p: p["evidence"]["current"]["mean"])
+    no_det = avg(lambda p: p["without_detectors"]["mean"])
+    with_det = avg(lambda p: p["with_detectors"]["mean"])
+    return {"weighted_by_hours": all(p.get("weight_hours") for p in periods), "current": cur,
+            "without_detectors": no_det, "with_detectors": with_det,
+            "change_without_detectors_pct": _pct(no_det, cur), "change_with_detectors_pct": _pct(with_det, cur)}
+
+
+def _run_period(job: dict) -> dict:
+    """One period in its own process: choose the retimed plan on selection seeds, then judge it on test seeds."""
+    out = job["out_dir"]
+    cur_arg = fixed_arg(job["current"])
+    controllers = [f"current=fixed:{cur_arg}"] + [f"{label}=fixed:{fixed_arg(g)}" for label, g in job["candidates"]]
+    tune_summary, _ = compare.run_comparison(job["config"], [job["scenario_yaml"]], controllers, episodes=job["tune_episodes"],
+                                             seed_base=TUNE_SEED, out_dir=os.path.join(out, "tuning"), reference="current",
+                                             log=lambda *_: None)
+    means = {r["controller"]: r["mean"] for r in tune_summary}
+    tuning = [{"plan": label, "green_seconds": g, "mean_waiting": means[label]} for label, g in job["candidates"]]
+    best = min(job["candidates"], key=lambda c: means[c[0]], default=None)
+    retimed = best if best and means[best[0]] < means["current"] else None
+
+    controllers = [f"current=fixed:{cur_arg}"]
+    if retimed:
+        controllers.append(f"retimed=fixed:{fixed_arg(retimed[1])}")
+    controllers.append(f"rule={job['rule']}")
+    rows = []
+    summary, _ = compare.run_comparison(job["config"], [job["scenario_yaml"]], controllers, episodes=job["episodes"],
+                                        seed_base=EVAL_SEED, out_dir=os.path.join(out, "evaluation"), reference="current",
+                                        log=lambda *_: None, episode_rows_out=rows)
+    values = {c: [r[compare.PRIMARY] for r in rows if r["controller"] == c] for c in {r["controller"] for r in rows}}
+    ci = {r["controller"]: r["ci95"] for r in summary}
+    return {"tuning": tuning, "retimed": {"label": retimed[0], "green_seconds": retimed[1]} if retimed else None,
+            "values": values, "ci95": ci}
+
+
+def advise_day(built: dict, out_dir: str, config: str, episodes: int = 30, tune_episodes: int = 5, workers: int = None,
+               log=print) -> dict:
+    """Recommend a timing for each period of a day built by `intake.build_day`. Writes out_dir/day_advice.json."""
+    if episodes < 2 or tune_episodes < 2:
+        raise ValueError("episodes and tune_episodes must each be at least 2 (the comparison needs two runs to judge a difference)")
+    layout, current = built["layout"], built["fixed_plan"]
+    r = layouts.DEFAULT_RULES[layout]
+    rule_spec = f"actuated:min={r['min']},max={r['max']},ratio={r['ratio']},gap={r['gap']}"
+    jobs = []
+    for i, p in enumerate(built["periods"], start=1):
+        jobs.append({"config": config, "scenario_yaml": p["scenario_yaml"], "current": current, "rule": rule_spec,
+                     "candidates": candidate_plans(p["rates"], layout, current), "episodes": episodes,
+                     "tune_episodes": tune_episodes, "out_dir": os.path.join(out_dir, f"period{i}")})
+    for job in jobs:
+        os.makedirs(job["out_dir"], exist_ok=True)
+    workers = workers or min(len(jobs), max(1, (os.cpu_count() or 2) - 1), 6)
+    log(f"day plan: {len(jobs)} periods, {workers} at a time")
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(_run_period, jobs))
+
+    periods = []
+    for p, res in zip(built["periods"], results):
+        rec = recommend_period(res["values"])
+        for label, info in rec["evidence"].items():
+            info["ci95"] = res["ci95"].get(label)
+        current_info = {"green_seconds": current, **layouts.cycle_summary(current)}
+        retimed = res["retimed"]
+        if retimed:
+            retimed = {**retimed, **layouts.cycle_summary(retimed["green_seconds"])}
+        periods.append({"label": p["label"], "hours": p["hours"], "weight_hours": p["weight_hours"], "rates": p["rates"],
+                        "load": p["summary"]["peak_load"], "advisories": p["advisories"], "current": current_info,
+                        "retimed": retimed, "tuning": res["tuning"], **rec})
+    n = episodes
+    confidence = "firm" if n >= FIRM_EPISODES else "moderate" if n >= MIN_EPISODES else "preliminary"
+    summary = day_summary(periods)
+    advice = {"name": built["name"], "layout": layout, "given_by_client": built["fixed_plan_given"], "episodes": n,
+              "tune_episodes": tune_episodes, "confidence": confidence, "rule": layouts.DEFAULT_RULES[layout],
+              "periods": periods, "summary": summary, "context": built["context"],
+              "headline": headline(periods, summary, confidence, n)}
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "day_advice.json"), "w") as f:
+        json.dump(advice, f, indent=2)
+    return advice
+
+
+def headline(periods: list, summary: dict, confidence: str, episodes: int) -> str:
+    changed = sum(1 for p in periods if p["without_detectors"]["choice"] != "current")
+    base = f"{confidence}, {episodes} simulated runs per option"
+    parts = [f"Re-time {changed} of {len(periods)} periods" if changed else "Keep the current plan in every period"]
+    if changed:
+        parts.append(f"{abs(summary['change_without_detectors_pct']):.0f}% fewer vehicles waiting across the day without detectors")
+    if summary["change_with_detectors_pct"] < summary["change_without_detectors_pct"] - 5:
+        parts.append(f"{abs(summary['change_with_detectors_pct']):.0f}% with vehicle detectors")
+    return "; ".join(parts) + f" ({base})."

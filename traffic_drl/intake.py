@@ -297,3 +297,64 @@ def build_scenario(spec: dict, out_dir: str) -> dict:
 def build_from_file(spec_path: str, out_dir: str = None) -> dict:
     spec = load_spec(spec_path)
     return build_scenario(spec, out_dir or os.path.join("projects", str(spec.get("name", "junction"))))
+
+
+MAX_PERIODS = 8
+
+
+def _hours(text) -> float:
+    """Length in hours of a period written like "07:00-10:00" (wraps past midnight); None when it cannot be read."""
+    try:
+        start, end = str(text).split("-")
+        (h1, m1), (h2, m2) = (int(x) for x in start.strip().split(":")), (int(x) for x in end.strip().split(":"))
+        span = (h2 * 60 + m2) - (h1 * 60 + m1)
+        return (span % (24 * 60) or 24 * 60) / 60.0
+    except (ValueError, TypeError):
+        return None
+
+
+def build_day(spec: dict, out_dir: str) -> dict:
+    """A day described as time periods (night, morning peak, ...), each with its own counts per road, built as one
+    30-minute scenario per period so the advisor can recommend a timing for each.
+
+        name: kt_day
+        vehicle_mix: mixed
+        phases: one_road_at_a_time
+        current_plan: {green_seconds: 40}
+        day:
+          - {label: Night, hours: "22:00-06:00", demand: {east: 60, north: 80, west: 60, south: 80}}
+          - {label: Morning peak, hours: "07:00-10:00", demand: {east: 300, north: 400, west: 300, south: 400}}
+
+    `hours` is optional; it weights the periods in the day-level summary (equal weights without it).
+    Returns {"name", "layout", "config_yaml", "fixed_plan", "fixed_plan_given", "periods": [...], "context"}; every
+    period has its own scenario_yaml, rates, summary and advisories."""
+    name = check_name(spec.get("name"))
+    unknown = set(spec) - {"name", "description", "vehicle_mix", "turns", "day", "phases", "current_plan"}
+    if unknown:
+        raise SpecError(f"unknown top-level keys {sorted(unknown)}")
+    day = spec.get("day")
+    if not isinstance(day, list) or not 2 <= len(day) <= MAX_PERIODS:
+        raise SpecError(f"`day` must list between 2 and {MAX_PERIODS} periods")
+    periods, config_yaml, fixed_plan, fixed_given, layout = [], None, None, False, layouts.DEFAULT_LAYOUT
+    for i, entry in enumerate(day):
+        if not isinstance(entry, dict) or "demand" not in entry or set(entry) - {"label", "hours", "demand"}:
+            raise SpecError(f"day period {i + 1} must be {{label, hours, demand}}")
+        sub = {"name": f"{name}_p{i + 1}", "demand": entry["demand"], "duration_minutes": 30}
+        for key in ("vehicle_mix", "turns", "phases", "current_plan"):
+            if key in spec:
+                sub[key] = spec[key]
+        built = build_scenario(sub, Path(out_dir) / f"p{i + 1}")
+        layout, config_yaml, fixed_plan, fixed_given = built["layout"], built["config_yaml"], built["fixed_plan"], built["fixed_plan_given"]
+        hours = _hours(entry.get("hours")) if entry.get("hours") else None
+        periods.append({"label": str(entry.get("label") or f"Period {i + 1}"), "hours": entry.get("hours"),
+                        "weight_hours": hours, "scenario_yaml": built["scenario_yaml"],
+                        "rates": {a: float(entry["demand"][a]) for a in APPROACHES},
+                        "summary": built["summary"], "advisories": built["advisories"]})
+    if any(p["weight_hours"] is None for p in periods):
+        for p in periods:
+            p["weight_hours"] = None
+    return {"name": name, "layout": layout, "config_yaml": config_yaml, "fixed_plan": fixed_plan,
+            "fixed_plan_given": fixed_given, "periods": periods,
+            "context": {"name": name, "layout": layout, "current_plan_green_seconds": fixed_plan if fixed_given else None,
+                        "vehicle_mix": _mix(spec), "turns": dict(zip(("left", "right"), _turns(spec)))}}
+

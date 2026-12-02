@@ -124,6 +124,13 @@ def build_parser() -> argparse.ArgumentParser:
                         help="A DQN trained for THIS junction's demand, as another candidate (label must start with 'dqn')")
     advise.add_argument("--out-dir", default="advice", help="Where advice.json and the comparison files go")
 
+    day = sub.add_parser("advise-day", help="Recommend a timing for every period of a day (night, peaks, ...) from a day spec")
+    day.add_argument("--spec", required=True, help="Day spec YAML (see traffic_drl.intake.build_day)")
+    day.add_argument("--episodes", type=int, default=30, help="Test runs per option and period (default 30; under 30 is preliminary)")
+    day.add_argument("--tune-episodes", type=int, default=5, help="Selection runs per candidate plan (default 5)")
+    day.add_argument("--workers", type=int, default=None, help="Periods simulated at once (default: up to 6)")
+    day.add_argument("--out-dir", default="day_advice", help="Where day_advice.json, report.html and the comparison files go")
+
     tj = sub.add_parser("train-job", help="Train a DQN for one scenario (several seeds, keep the best); writes progress to status.json")
     tj.add_argument("--scenario", required=True)
     tj.add_argument("--out-dir", required=True)
@@ -448,6 +455,26 @@ def _intake(args) -> int:
     return 0
 
 
+def _advise_day(args) -> int:
+    from traffic_drl import dayplan, intake, report
+
+    try:
+        built = intake.build_day(intake.load_spec(args.spec), os.path.join(args.out_dir, "scenarios"))
+    except (intake.SpecError, OSError) as e:
+        print(f"advise-day: {e}", file=sys.stderr)
+        return 2
+    config = built["config_yaml"] or "configs/dqn_v_dqfd.yaml"
+    advice = dayplan.advise_day(built, args.out_dir, config, episodes=args.episodes, tune_episodes=args.tune_episodes,
+                                workers=args.workers)
+    path = report.write_day_report(advice, os.path.join(args.out_dir, "report.html"))
+    print(advice["headline"])
+    for p in advice["periods"]:
+        print(f"- {p['label']}: without detectors {p['without_detectors']['choice']} ({p['without_detectors']['change_pct']:+.0f}%), "
+              f"with detectors {p['with_detectors']['choice']} ({p['with_detectors']['change_pct']:+.0f}%)")
+    print(f"wrote {args.out_dir}/day_advice.json and {path}")
+    return 0
+
+
 def _advise(args) -> int:
     from traffic_drl import advisor, intake
 
@@ -556,6 +583,8 @@ def main(argv=None) -> int:
         return _compare(args)
     elif args.command == "intake":
         return _intake(args)
+    elif args.command == "advise-day":
+        return _advise_day(args)
     elif args.command == "advise":
         return _advise(args)
     elif args.command == "report":
