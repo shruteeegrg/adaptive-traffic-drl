@@ -20,7 +20,7 @@ from traffic_drl import compare, stats
 FIXED_LABEL, RULE_LABEL, DQN_LABEL = "fixed", "rule", "dqn"
 DEFAULT_CONFIG = "configs/dqn_v_dqfd.yaml"
 DEFAULT_FIXED_GREEN = 40
-DEFAULT_RULE = {"min": 10, "max": 40, "ratio": 4, "gap": 0}   # tuned on cars-only traffic (see README limits)
+DEFAULT_RULE = {"min": 5, "max": 40, "ratio": 1.5, "gap": 1}   # tuned on mixed client-style traffic (results/tuning/rule_mixed)
 MIN_EPISODES_FOR_CONFIDENCE = 30
 FIRM_EPISODES = 100
 LIMITS = [
