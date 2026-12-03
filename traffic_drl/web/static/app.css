@@ -157,3 +157,18 @@ a.cta{display:inline-block;text-decoration:none}
 .greens input { width: 100%; padding: 6px 8px; border: 1px solid var(--line, #cfd6d2); border-radius: 6px; font: inherit; color: inherit; background: transparent; }
 #layoutcard h4 { margin: 12px 0 0; font-size: 13px; font-weight: 600; }
 #layoutcard .seg { margin-bottom: 8px; flex-wrap: wrap; }
+
+/* day plan */
+#goDay{margin-top:10px;width:100%}
+.daycard{margin:16px 0}
+.dayscroll{overflow-x:auto}
+.daytable{width:100%;border-collapse:collapse;margin:8px 0}
+.daytable th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:4px 6px}
+.daytable td{padding:4px 6px;vertical-align:middle;border-top:1px solid var(--soft)}
+.daytable th.n,.daytable td.n{text-align:right;white-space:nowrap}
+.daytable input{width:100%;min-width:64px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+.daytable td small{color:var(--muted)}
+.dayrow{display:flex;gap:12px;align-items:center}
+#daysettings{margin-bottom:0}
+.dayres .headline{font-weight:600;margin-bottom:10px}
+.linkbtn{display:inline-block;text-decoration:none;margin-top:12px}
