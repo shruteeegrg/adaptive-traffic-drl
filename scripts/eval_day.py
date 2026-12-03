@@ -54,19 +54,20 @@ def main():
     ap.add_argument("--days", type=int, default=12)
     ap.add_argument("--episodes", type=int, default=20)
     ap.add_argument("--tune", type=int, default=5, help="selection runs per candidate plan")
+    ap.add_argument("--min-green", type=float, default=dayplan.PEDESTRIAN_GREEN, help="shortest green allowed (seconds)")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
     rng = random.Random(args.seed)
     r = layouts.DEFAULT_RULES["one_road_at_a_time"]
-    rule = f"actuated:min={r['min']},max={r['max']},ratio={r['ratio']},gap={r['gap']}"
+    rule = f"actuated:min={max(r['min'], args.min_green):g},max={max(r['max'], args.min_green):g},ratio={r['ratio']},gap={r['gap']}"
     workers = max(1, (os.cpu_count() or 2) - 1)
     days, all_jobs = [], []
     for i in range(args.days):                       # every period of every day goes into one pool, so all cores stay busy
         spec = random_day(rng, i)
         out = os.path.join(args.out_dir, spec["name"])
         built = intake.build_day(spec, os.path.join(out, "scenarios"))
-        jobs = dayplan.period_jobs(built, out, built["config_yaml"], args.episodes, args.tune)
+        jobs = dayplan.period_jobs(built, out, built["config_yaml"], args.episodes, args.tune, args.min_green)
         days.append((spec, out, built, len(jobs)))
         all_jobs += jobs
     with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -74,7 +75,7 @@ def main():
     print(f"advised {len(all_jobs)} periods", flush=True)
     jobs, claims, k = [], [], 0
     for spec, out, built, n in days:
-        advice = dayplan.assemble(built, period_results[k:k + n], out, args.episodes, args.tune)
+        advice = dayplan.assemble(built, period_results[k:k + n], out, args.episodes, args.tune, args.min_green)
         k += n
         cur = built["fixed_plan"]
         for j, (p, built_p) in enumerate(zip(advice["periods"], built["periods"]), start=1):

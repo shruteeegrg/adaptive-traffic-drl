@@ -41,12 +41,12 @@ that needs both statistical and practical significance. Train an agent with `tra
 per road (see `intake.build_day`), then
 
 ```bash
-traffic-drl advise-day --spec day.yaml --episodes 30 --out-dir out/day     # or the "Day plan" tab in Signal Studio
+traffic-drl advise-day --spec day.yaml --episodes 30 --out-dir out/day     # every green at least 15 s (--min-green); or the "Day plan" tab in Signal Studio
 ```
 
 For each period it tests the current plan, re-timed fixed plans (cycle 60 to 160 s, green split in proportion to traffic) and the
 density rule on the same traffic, and recommends one option without detectors (a fixed timetable) and one with detectors.
-It writes `day_advice.json` and `report.html`. Checked on 32 periods of random unseen days: every changed recommendation beat the current 40 s plan on fresh seeds and the claimed gains matched (`docs/results_day_plan.md`; the baseline is a weak plan, and the re-timed greens are often under 15 s, so pedestrians must be handled before applying them).
+It writes `day_advice.json` and `report.html`. Checked on 32 periods of random unseen days: every changed recommendation beat the current 40 s plan on fresh seeds and the claimed gains matched: -39% waiting without detectors and -56% with, with every green at least 15 s so pedestrians can cross (`docs/results_day_plan.md`; the 40 s baseline is a weak plan, so the size of the gain depends on the real current plan).
 
 ## Results at a glance
 
