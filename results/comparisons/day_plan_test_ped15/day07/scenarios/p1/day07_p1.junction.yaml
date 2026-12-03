@@ -1,0 +1,6 @@
+extends: ../../../../../../configs/dqn_v_dqfd.yaml
+phase_plan:
+- - east
+- - north
+- - west
+- - south

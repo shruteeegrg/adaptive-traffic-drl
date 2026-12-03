@@ -23,29 +23,40 @@ from traffic_drl import compare, layouts, stats
 
 CYCLES = (60, 90, 120, 160)               # candidate cycle lengths in seconds
 TUNE_SEED, EVAL_SEED = 20000, 30000       # selection seeds for choosing the retimed plan, test seeds for judging it
-MIN_GREEN, MAX_GREEN = 5.0, 180.0
+MAX_GREEN = 180.0
+PEDESTRIAN_GREEN = 15.0                   # default floor for every green: a 7 m crossing needs about 13 s to cross
 FIRM_EPISODES, MIN_EPISODES = 100, 30
 
 
-def webster_plan(rates: dict, layout: str, cycle: float, yellow: float = layouts.YELLOW_SECONDS, min_green: float = 10.0) -> list:
+def webster_plan(rates: dict, layout: str, cycle: float, yellow: float = layouts.YELLOW_SECONDS, min_green: float = PEDESTRIAN_GREEN):
     """Green seconds per phase for a cycle length, split in proportion to each phase's critical traffic (the heavier
-    road of a phase), never below `min_green`."""
+    road of a phase), no phase below `min_green`. None if the cycle is too short to give every phase `min_green`."""
     phases = layouts.LAYOUTS[layout]
     flows = [max(rates[a] for a in group) for group in phases]
-    total = sum(flows) or 1.0
     usable = cycle - yellow * len(phases)
-    greens = [max(min_green, usable * f / total) for f in flows]
-    scale = usable / sum(greens)
-    greens = [min(MAX_GREEN, max(MIN_GREEN, round(g * scale))) for g in greens]
-    return [float(g) for g in greens]
+    if usable < min_green * len(phases) - 1e-9:
+        return None
+    greens, floored = {}, set()
+    while True:                                   # proportional split; phases that fall below the floor are held at it
+        free = [i for i in range(len(flows)) if i not in floored]
+        left = usable - min_green * len(floored)
+        total = sum(flows[i] for i in free) or 1.0
+        share = {i: (left * flows[i] / total if sum(flows[i] for i in free) else left / len(free)) for i in free}
+        low = [i for i in free if share[i] < min_green]
+        if not low:
+            greens = {**{i: min_green for i in floored}, **share}
+            break
+        floored.update(low)
+    return [float(min(MAX_GREEN, max(min_green, round(greens[i])))) for i in range(len(flows))]
 
 
-def candidate_plans(rates: dict, layout: str, current: list) -> list:
-    """[(label, greens)]: the proportional plan for each cycle length, without duplicates of each other or of `current`."""
+def candidate_plans(rates: dict, layout: str, current: list, min_green: float = PEDESTRIAN_GREEN) -> list:
+    """[(label, greens)]: the proportional plan for each cycle length that fits `min_green`, without duplicates of each
+    other or of `current`."""
     seen, out = {tuple(current)}, []
     for cycle in CYCLES:
-        greens = webster_plan(rates, layout, cycle)
-        if tuple(greens) not in seen:
+        greens = webster_plan(rates, layout, cycle, min_green=min_green)
+        if greens is not None and tuple(greens) not in seen:
             seen.add(tuple(greens))
             out.append((f"cycle{cycle}", greens))
     return out
@@ -133,23 +144,23 @@ def _run_period(job: dict) -> dict:
             "values": values, "ci95": ci}
 
 
-def period_jobs(built: dict, out_dir: str, config: str, episodes: int, tune_episodes: int) -> list:
+def period_jobs(built: dict, out_dir: str, config: str, episodes: int, tune_episodes: int, min_green: float = PEDESTRIAN_GREEN) -> list:
     """One job per period (run by `_run_period`, possibly in a pool shared with other days)."""
     if episodes < 2 or tune_episodes < 2:
         raise ValueError("episodes and tune_episodes must each be at least 2 (the comparison needs two runs to judge a difference)")
     layout, current = built["layout"], built["fixed_plan"]
     r = layouts.DEFAULT_RULES[layout]
-    rule_spec = f"actuated:min={r['min']},max={r['max']},ratio={r['ratio']},gap={r['gap']}"
+    rule_spec = f"actuated:min={max(r['min'], min_green):g},max={max(r['max'], min_green):g},ratio={r['ratio']},gap={r['gap']}"
     jobs = []
     for i, p in enumerate(built["periods"], start=1):
         jobs.append({"config": config, "scenario_yaml": p["scenario_yaml"], "current": current, "rule": rule_spec,
-                     "candidates": candidate_plans(p["rates"], layout, current), "episodes": episodes,
+                     "candidates": candidate_plans(p["rates"], layout, current, min_green), "episodes": episodes,
                      "tune_episodes": tune_episodes, "out_dir": os.path.join(out_dir, f"period{i}")})
         os.makedirs(jobs[-1]["out_dir"], exist_ok=True)
     return jobs
 
 
-def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episodes: int) -> dict:
+def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episodes: int, min_green: float = PEDESTRIAN_GREEN) -> dict:
     """Turn the per-period results of `_run_period` into the day's advice and write out_dir/day_advice.json."""
     layout, current = built["layout"], built["fixed_plan"]
     periods = []
@@ -168,7 +179,7 @@ def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episo
     confidence = "firm" if n >= FIRM_EPISODES else "moderate" if n >= MIN_EPISODES else "preliminary"
     summary = day_summary(periods)
     advice = {"name": built["name"], "layout": layout, "given_by_client": built["fixed_plan_given"], "episodes": n,
-              "tune_episodes": tune_episodes, "confidence": confidence, "rule": layouts.DEFAULT_RULES[layout],
+              "tune_episodes": tune_episodes, "min_green": min_green, "confidence": confidence, "rule": layouts.DEFAULT_RULES[layout],
               "periods": periods, "summary": summary, "context": built["context"],
               "headline": headline(periods, summary, confidence, n)}
     os.makedirs(out_dir, exist_ok=True)
@@ -178,14 +189,14 @@ def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episo
 
 
 def advise_day(built: dict, out_dir: str, config: str, episodes: int = 30, tune_episodes: int = 5, workers: int = None,
-               log=print) -> dict:
+               log=print, min_green: float = PEDESTRIAN_GREEN) -> dict:
     """Recommend a timing for each period of a day built by `intake.build_day`. Writes out_dir/day_advice.json."""
-    jobs = period_jobs(built, out_dir, config, episodes, tune_episodes)
+    jobs = period_jobs(built, out_dir, config, episodes, tune_episodes, min_green)
     workers = workers or min(len(jobs), max(1, (os.cpu_count() or 2) - 1), 6)
     log(f"day plan: {len(jobs)} periods, {workers} at a time")
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(_run_period, jobs))
-    return assemble(built, results, out_dir, episodes, tune_episodes)
+    return assemble(built, results, out_dir, episodes, tune_episodes, min_green)
 
 
 def headline(periods: list, summary: dict, confidence: str, episodes: int) -> str:

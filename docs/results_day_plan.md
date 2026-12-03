@@ -29,15 +29,31 @@ check of those recommendations. Script: `scripts/eval_day.py`; data: `results/co
 - It kept the current plan in the 4 periods with the lightest traffic (load 0.04 to 0.12), where a 40 s plan has nothing
   to gain. With detectors the rule was chosen in the 12 periods where it clearly beat the best fixed option.
 
+## With a pedestrian-safe minimum green (15 s, now the default)
+
+The same 8 days, same seeds, but no road may get less than 15 s of green (`--min-green 15`; the density rule's minimum
+is raised to match). Data: `results/comparisons/day_plan_test_ped15/`.
+
+| | Without detectors | With detectors |
+|---|---|---|
+| Recommendation | re-time 25 periods, keep current in 7 | rule in 10, re-timed in 21, keep current in 1 |
+| Better than current on fresh seeds | 25 of 25 changed periods | 31 of 31 changed periods |
+| Worse than current on fresh seeds | 0 | 0 |
+| Change in waiting, claim vs fresh seeds (mean) | -39.4% vs -39.5% | -56.3% vs -56.2% |
+| Geometric-mean change, fresh seeds | -38.8% | -50.3% |
+
+Requiring pedestrian-safe greens costs about 14 points of the gain (-53% to -39% without detectors, -67% to -56% with),
+and the advisor keeps the current plan in 3 more periods. The recommendations still hold up on fresh seeds, and the
+shortest green in any re-timed plan is 15 s. This is the version to quote.
+
 ## Caveats (read these before quoting the numbers)
 
 1. **The baseline is a weak plan.** A 40 s green per road gives a 172 s cycle, which is far too long for light and moderate
    traffic, so nearly any shorter cycle wins. The result says the advisor finds those gains reliably; it does not say Kathmandu
    junctions will see -50%. The figure depends on how close the real current plan is to a good one.
-2. **Short greens.** In 25 of the 28 re-timed periods at least one road gets a green under 15 s (the floor is 10 s). Pedestrians
-   are not modelled, and a zebra crossing needs about 13 s. The report flags this ("Short greens"), but these re-timed plans
-   cannot be applied at a junction with crossings without raising the minimum green, and the gain would then be smaller.
-   Re-running with a pedestrian-safe minimum green is the obvious next step.
+2. **Short greens (first run only).** In the first run (floor 10 s), 25 of the 28 re-timed periods had a green under 15 s, which
+   a zebra crossing cannot use (about 13 s needed). That is why the default floor is now 15 s (table above). Pedestrians are
+   still not modelled: the floor guarantees crossing time, not that people actually cross safely or how they delay vehicles.
 3. Simulated traffic only: one junction, one lane per road, vehicle mix assumed, no real counts.
 4. 20 runs per option is a "preliminary" confidence by the advisor's own scale (firm needs 100).
 5. The learned agents are not part of the day plan (they exist for the opposite-roads layout only).
@@ -45,7 +61,8 @@ check of those recommendations. Script: `scripts/eval_day.py`; data: `results/co
 ## Reproduce
 
 ```bash
-python scripts/eval_day.py --days 8 --episodes 20 --tune 4 --out-dir results/comparisons/day_plan_test
+python scripts/eval_day.py --days 8 --episodes 20 --tune 4 --min-green 10 --out-dir results/comparisons/day_plan_test        # first run
+python scripts/eval_day.py --days 8 --episodes 20 --tune 4 --min-green 15 --out-dir results/comparisons/day_plan_test_ped15  # pedestrian-safe
 ```
 
 Takes a long time on a laptop (all 32 periods run in one process pool).

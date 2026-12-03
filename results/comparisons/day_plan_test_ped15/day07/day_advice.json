@@ -1,0 +1,466 @@
+{
+  "name": "day07",
+  "layout": "one_road_at_a_time",
+  "given_by_client": true,
+  "episodes": 20,
+  "tune_episodes": 4,
+  "min_green": 15.0,
+  "confidence": "preliminary",
+  "rule": {
+    "min": 5,
+    "max": 90,
+    "ratio": 4,
+    "gap": 1
+  },
+  "periods": [
+    {
+      "label": "Night",
+      "hours": "00:00-06:00",
+      "weight_hours": 6.0,
+      "rates": {
+        "east": 75.0,
+        "north": 194.0,
+        "west": 90.0,
+        "south": 191.0
+      },
+      "load": 0.3055555555555556,
+      "advisories": [],
+      "current": {
+        "green_seconds": [
+          40.0,
+          40.0,
+          40.0,
+          40.0
+        ],
+        "cycle_seconds": 172.0,
+        "red_seconds": [
+          129.0,
+          129.0,
+          129.0,
+          129.0
+        ]
+      },
+      "retimed": {
+        "label": "cycle90",
+        "green_seconds": [
+          15.0,
+          24.0,
+          15.0,
+          24.0
+        ],
+        "cycle_seconds": 90.0,
+        "red_seconds": [
+          72.0,
+          63.0,
+          72.0,
+          63.0
+        ]
+      },
+      "tuning": [
+        {
+          "plan": "cycle90",
+          "green_seconds": [
+            15.0,
+            24.0,
+            15.0,
+            24.0
+          ],
+          "mean_waiting": 3.5964523281596454
+        },
+        {
+          "plan": "cycle120",
+          "green_seconds": [
+            15.0,
+            38.0,
+            18.0,
+            37.0
+          ],
+          "mean_waiting": 4.730577136514984
+        },
+        {
+          "plan": "cycle160",
+          "green_seconds": [
+            20.0,
+            52.0,
+            24.0,
+            51.0
+          ],
+          "mean_waiting": 6.495694444444444
+        }
+      ],
+      "evidence": {
+        "current": {
+          "mean": 7.435052689961175,
+          "verdict": "reference",
+          "ci95": 0.02053564279969417
+        },
+        "retimed": {
+          "mean": 3.610587583148559,
+          "verdict": "better",
+          "change_pct": -51.43830536636838,
+          "ci95": 0.019656604469891627
+        },
+        "rule": {
+          "mean": 3.1029933481152994,
+          "verdict": "better",
+          "change_pct": -58.26534824285821,
+          "ci95": 0.02578724001182325
+        }
+      },
+      "without_detectors": {
+        "choice": "retimed",
+        "mean": 3.610587583148559,
+        "change_pct": -51.43830536636838
+      },
+      "with_detectors": {
+        "choice": "retimed",
+        "mean": 3.610587583148559,
+        "change_pct": -51.43830536636838
+      }
+    },
+    {
+      "label": "Morning",
+      "hours": "06:00-10:00",
+      "weight_hours": 4.0,
+      "rates": {
+        "east": 248.0,
+        "north": 89.0,
+        "west": 232.0,
+        "south": 81.0
+      },
+      "load": 0.3611111111111111,
+      "advisories": [],
+      "current": {
+        "green_seconds": [
+          40.0,
+          40.0,
+          40.0,
+          40.0
+        ],
+        "cycle_seconds": 172.0,
+        "red_seconds": [
+          129.0,
+          129.0,
+          129.0,
+          129.0
+        ]
+      },
+      "retimed": {
+        "label": "cycle90",
+        "green_seconds": [
+          25.0,
+          15.0,
+          23.0,
+          15.0
+        ],
+        "cycle_seconds": 90.0,
+        "red_seconds": [
+          62.0,
+          72.0,
+          64.0,
+          72.0
+        ]
+      },
+      "tuning": [
+        {
+          "plan": "cycle90",
+          "green_seconds": [
+            25.0,
+            15.0,
+            23.0,
+            15.0
+          ],
+          "mean_waiting": 4.6647727272727275
+        },
+        {
+          "plan": "cycle120",
+          "green_seconds": [
+            40.0,
+            15.0,
+            38.0,
+            15.0
+          ],
+          "mean_waiting": 5.773420177383592
+        },
+        {
+          "plan": "cycle160",
+          "green_seconds": [
+            56.0,
+            20.0,
+            53.0,
+            18.0
+          ],
+          "mean_waiting": 7.669117647058823
+        }
+      ],
+      "evidence": {
+        "current": {
+          "mean": 9.094758735440932,
+          "verdict": "reference",
+          "ci95": 0.023660926886523836
+        },
+        "retimed": {
+          "mean": 4.677605321507761,
+          "verdict": "better",
+          "change_pct": -48.568120853169816,
+          "ci95": 0.02665174211608383
+        },
+        "rule": {
+          "mean": 3.679481778068714,
+          "verdict": "better",
+          "change_pct": -59.542832469757364,
+          "ci95": 0.03180145658972346
+        }
+      },
+      "without_detectors": {
+        "choice": "retimed",
+        "mean": 4.677605321507761,
+        "change_pct": -48.568120853169816
+      },
+      "with_detectors": {
+        "choice": "retimed",
+        "mean": 4.677605321507761,
+        "change_pct": -48.568120853169816
+      }
+    },
+    {
+      "label": "Midday",
+      "hours": "10:00-16:00",
+      "weight_hours": 6.0,
+      "rates": {
+        "east": 403.0,
+        "north": 166.0,
+        "west": 476.0,
+        "south": 168.0
+      },
+      "load": 0.6738888888888889,
+      "advisories": [],
+      "current": {
+        "green_seconds": [
+          40.0,
+          40.0,
+          40.0,
+          40.0
+        ],
+        "cycle_seconds": 172.0,
+        "red_seconds": [
+          129.0,
+          129.0,
+          129.0,
+          129.0
+        ]
+      },
+      "retimed": {
+        "label": "cycle120",
+        "green_seconds": [
+          36.0,
+          15.0,
+          42.0,
+          15.0
+        ],
+        "cycle_seconds": 120.0,
+        "red_seconds": [
+          81.0,
+          102.0,
+          75.0,
+          102.0
+        ]
+      },
+      "tuning": [
+        {
+          "plan": "cycle90",
+          "green_seconds": [
+            22.0,
+            15.0,
+            26.0,
+            15.0
+          ],
+          "mean_waiting": 12.597723486951693
+        },
+        {
+          "plan": "cycle120",
+          "green_seconds": [
+            36.0,
+            15.0,
+            42.0,
+            15.0
+          ],
+          "mean_waiting": 11.354132002218524
+        },
+        {
+          "plan": "cycle160",
+          "green_seconds": [
+            49.0,
+            20.0,
+            58.0,
+            20.0
+          ],
+          "mean_waiting": 15.60044395116537
+        }
+      ],
+      "evidence": {
+        "current": {
+          "mean": 29.117027176927344,
+          "verdict": "reference",
+          "ci95": 1.116353846750781
+        },
+        "retimed": {
+          "mean": 11.215585135884636,
+          "verdict": "better",
+          "change_pct": -61.481008800335246,
+          "ci95": 0.06811462946033854
+        },
+        "rule": {
+          "mean": 9.015507032302619,
+          "verdict": "better",
+          "change_pct": -69.03699344881402,
+          "ci95": 0.1405366034401052
+        }
+      },
+      "without_detectors": {
+        "choice": "retimed",
+        "mean": 11.215585135884636,
+        "change_pct": -61.481008800335246
+      },
+      "with_detectors": {
+        "choice": "rule",
+        "mean": 9.015507032302619,
+        "change_pct": -69.03699344881402
+      }
+    },
+    {
+      "label": "Evening",
+      "hours": "16:00-22:00",
+      "weight_hours": 6.0,
+      "rates": {
+        "east": 96.0,
+        "north": 65.0,
+        "west": 97.0,
+        "south": 78.0
+      },
+      "load": 0.18666666666666668,
+      "advisories": [],
+      "current": {
+        "green_seconds": [
+          40.0,
+          40.0,
+          40.0,
+          40.0
+        ],
+        "cycle_seconds": 172.0,
+        "red_seconds": [
+          129.0,
+          129.0,
+          129.0,
+          129.0
+        ]
+      },
+      "retimed": {
+        "label": "cycle90",
+        "green_seconds": [
+          22.0,
+          15.0,
+          23.0,
+          18.0
+        ],
+        "cycle_seconds": 90.0,
+        "red_seconds": [
+          65.0,
+          72.0,
+          64.0,
+          69.0
+        ]
+      },
+      "tuning": [
+        {
+          "plan": "cycle90",
+          "green_seconds": [
+            22.0,
+            15.0,
+            23.0,
+            18.0
+          ],
+          "mean_waiting": 2.448170731707317
+        },
+        {
+          "plan": "cycle120",
+          "green_seconds": [
+            31.0,
+            21.0,
+            31.0,
+            25.0
+          ],
+          "mean_waiting": 3.4435662784248473
+        },
+        {
+          "plan": "cycle160",
+          "green_seconds": [
+            42.0,
+            29.0,
+            43.0,
+            34.0
+          ],
+          "mean_waiting": 4.477941176470588
+        }
+      ],
+      "evidence": {
+        "current": {
+          "mean": 4.767498613422075,
+          "verdict": "reference",
+          "ci95": 0.023543478494378812
+        },
+        "retimed": {
+          "mean": 2.453270509977827,
+          "verdict": "better",
+          "change_pct": -48.54176772970496,
+          "ci95": 0.018542613816164365
+        },
+        "rule": {
+          "mean": 2.0558924106339447,
+          "verdict": "better",
+          "change_pct": -56.87691644322806,
+          "ci95": 0.028215468838947638
+        }
+      },
+      "without_detectors": {
+        "choice": "retimed",
+        "mean": 2.453270509977827,
+        "change_pct": -48.54176772970496
+      },
+      "with_detectors": {
+        "choice": "retimed",
+        "mean": 2.453270509977827,
+        "change_pct": -48.54176772970496
+      }
+    }
+  ],
+  "summary": {
+    "weighted_by_hours": true,
+    "current": 12.922568446528514,
+    "without_detectors": 5.563049120913508,
+    "with_detectors": 4.963027819936594,
+    "change_without_detectors_pct": -56.950902261168125,
+    "change_with_detectors_pct": -61.59410692639938
+  },
+  "context": {
+    "name": "day07",
+    "layout": "one_road_at_a_time",
+    "current_plan_green_seconds": [
+      40.0,
+      40.0,
+      40.0,
+      40.0
+    ],
+    "vehicle_mix": {
+      "motorcycle": 0.62,
+      "car": 0.22,
+      "bus": 0.08,
+      "goods": 0.08
+    },
+    "turns": {
+      "left": 0.1,
+      "right": 0.1
+    }
+  },
+  "headline": "Re-time 4 of 4 periods; 57% fewer vehicles waiting across the day without detectors (preliminary, 20 simulated runs per option)."
+}

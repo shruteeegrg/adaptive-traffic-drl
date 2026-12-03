@@ -1,0 +1,6 @@
+Metric: mean_total_waiting (lower is better). 20 episodes per cell, fresh seeds from 50000, the same traffic for every controller. Reference: current. Verdict needs p < 0.05 (Welch) and a change of at least 5% and 2 (units of the metric).
+
+| Scenario | Controller | Waiting (mean +- 95% CI) | Change vs ref | p (Welch) | p (paired) | Cohen d | Wait/vehicle (s) | Veh/hour | Switches | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|
+| day03_p4 | current | 6.9 +- 0.0 |  |  |  |  | 50.1 | 473 | 41 | reference |
+| day03_p4 | no_det | 3.5 +- 0.0 | -48.7% | <0.001 | <0.001 | -83.24 | 25.4 | 475 | 78 | better |
