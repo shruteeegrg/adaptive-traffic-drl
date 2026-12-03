@@ -14,19 +14,40 @@
     <span>Signal Studio</span>
   </div>
   <nav class="steps" id="steps" aria-label="Steps">
-    <button data-step="1" class="on"><b>1</b> Traffic</button>
-    <button data-step="2" disabled><b>2</b> Live comparison</button>
+    <button data-step="0" class="on">Home</button>
+    <button data-step="1"><b>1</b> Traffic</button>
+    <button data-step="2" disabled><b>2</b> Live demo</button>
     <button data-step="3" disabled><b>3</b> Verdict &amp; report</button>
     <button data-step="4" disabled><b>4</b> Train your agent</button>
-    <button data-step="5" id="dayTab">Day plan</button>
+    <button data-step="5" id="dayTab">Plan a day</button>
   </nav>
 </header>
 
 <main>
   <!-- 1 ─ traffic -->
-  <section id="step1" class="step show">
+  <section id="step0" class="step show">
     <div class="intro">
-      <h1>Describe the traffic at your junction</h1>
+      <h1>Better traffic-light timing for your junction</h1>
+      <p class="lead">Tell Signal Studio how many vehicles use your junction and how its lights work today. It tests other timings on a computer model of that junction and tells you which one would make vehicles wait less.</p>
+    </div>
+    <div class="choices">
+      <button class="choice main" id="choosePlan"><b>Plan the day</b><span>Enter the traffic for each part of the day (night, morning rush, midday, evening rush). You get a recommended timing for each part. Takes about 3 minutes.</span><em>Start here →</em></button>
+      <button class="choice" id="chooseLive"><b>Watch it live</b><span>See your current timing and a smarter timing handle the same traffic side by side, on one busy junction.</span><em>See the demo →</em></button>
+    </div>
+    <div class="card how">
+      <h3>How it works</h3>
+      <ol>
+        <li><b>You describe the junction:</b> how long each road gets green today, and how many vehicles arrive per hour.</li>
+        <li><b>It tests the options:</b> your current timing, a re-timed version, and a "smart timing" that gives green to the road with more vehicles waiting. All see exactly the same simulated traffic.</li>
+        <li><b>You get advice:</b> which option waited less, by how much, and what the new green times are.</li>
+      </ol>
+      <p class="hint">This is advice for an engineer or traffic police officer to review. It never controls a real signal, and it is based on a simulation, not on measurements at your junction.</p>
+    </div>
+  </section>
+
+  <section id="step1" class="step">
+    <div class="intro">
+      <h1>Live demo: describe the traffic at your junction</h1>
       <p class="lead">Set how many vehicles arrive on each road, what kind they are, and how they turn. Then say how your signal runs today and watch the controllers handle exactly the same traffic.</p>
     </div>
     <div class="presets" id="presets" role="group" aria-label="Starting points"></div>
@@ -153,27 +174,37 @@
   <!-- 5 ─ day plan -->
   <section id="step5" class="step">
     <div class="intro">
-      <h1>A timing for every part of the day</h1>
-      <p class="lead">Traffic changes through the day, so one plan is rarely right all day. Enter the vehicle counts for each period. For each one you get a recommended timing, with and without vehicle detectors, tested against your current plan on the same traffic.</p>
+      <h1>Plan the day</h1>
+      <p class="lead">Traffic changes through the day, so one timing is rarely right all day. Answer three questions and you get a recommended timing for each part of the day.</p>
     </div>
-    <div class="card" id="daysettings"><p class="hint" id="dayuses"></p></div>
     <div class="card daycard">
-      <h3>Periods of the day</h3>
-      <div class="presets" id="daypresets"><button id="dayDefault">Typical weekday</button><button id="dayClear" class="ghost">Clear</button></div>
-      <div class="dayscroll"><table class="daytable" id="daytable"><thead><tr><th>Period</th><th>Hours</th><th>East</th><th>North</th><th>West</th><th>South</th><th></th></tr></thead><tbody></tbody></table></div>
-      <p class="hint">Vehicles per hour on each road. Hours are optional; with them the day total is weighted by how long each period lasts.</p>
-      <div class="row dayrow"><button class="ghost" id="dayAdd">Add a period</button><span class="hint" id="dayerr"></span></div>
+      <h3><span class="num1">1</span> How do the lights at your junction work today?</h3>
+      <div class="seg" id="daylayout" role="group" aria-label="How the lights run">
+        <button data-v="one_road_at_a_time">One road at a time</button><button data-v="pairs">Opposite roads together</button>
+      </div>
+      <p class="hint" id="daylayouthint"></p>
+      <h4>How many seconds of green does each road get now?</h4>
+      <div class="greens" id="daygreens"></div>
+      <p class="hint" id="daycycle"></p>
+    </div>
+    <div class="card daycard">
+      <h3><span class="num1">2</span> How many vehicles per hour arrive on each road?</h3>
+      <div class="presets"><button id="dayDefault">Fill in a typical weekday</button><button id="dayClear" class="ghost">Start over</button></div>
+      <div class="dayscroll"><table class="daytable" id="daytable"><thead><tr><th>Part of the day</th><th>Hours <small>(optional)</small></th><th>East</th><th>North</th><th>West</th><th>South</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="hint">Vehicles per hour on each road. For scale, in the live demo a quiet junction is about 60 vehicles per hour per road and one near capacity is about 425. Hours let longer periods count for more in the day total.</p>
+      <div class="row dayrow"><button class="ghost" id="dayAdd">Add another part of the day</button><span class="hint" id="dayerr"></span></div>
     </div>
     <div class="card evalcfg" id="daycfg">
       <div>
-        <h3>Runs per option</h3>
-        <div class="seg" id="dayruns" role="group"><button data-v="10">10 <small>quick look</small></button><button data-v="30" class="on">30 <small>moderate</small></button><button data-v="100">100 <small>firm</small></button></div>
+        <h3><span class="num1">3</span> How carefully should it test?</h3>
+        <div class="seg" id="dayruns" role="group"><button data-v="10">Quick <small>rough idea</small></button><button data-v="30" class="on">Standard <small>recommended</small></button><button data-v="100">Thorough <small>slowest</small></button></div>
         <p class="hint" id="daytime"></p>
+        <p class="hint">It repeats each test many times on different random traffic, so the answer is not down to luck.</p>
       </div>
-      <button class="cta" id="startDay">Recommend a timing for each period</button>
+      <button class="cta" id="startDay">Get my recommendations</button>
     </div>
     <div class="card" id="dayprogress" hidden>
-      <h3>Testing the options</h3>
+      <h3>Testing the options…</h3>
       <div class="bar"><i id="daybar"></i></div>
       <p class="hint" id="daytext"></p>
     </div>
