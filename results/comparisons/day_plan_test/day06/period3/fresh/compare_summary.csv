@@ -1,0 +1,2 @@
+scenario,controller,n,metric,mean,ci95,std,avg_wait_per_vehicle,throughput_per_hour,switches,change_pct,p_welch,p_paired,cohens_d,verdict
+day06_p3,current,20,mean_total_waiting,1.0849417637271215,0.0013162585442474174,0.0028124316819991787,42.67666666666666,87.85357737104825,41.0,0.0,,,,reference
