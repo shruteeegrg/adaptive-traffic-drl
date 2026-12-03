@@ -46,7 +46,7 @@ traffic-drl advise-day --spec day.yaml --episodes 30 --out-dir out/day     # or 
 
 For each period it tests the current plan, re-timed fixed plans (cycle 60 to 160 s, green split in proportion to traffic) and the
 density rule on the same traffic, and recommends one option without detectors (a fixed timetable) and one with detectors.
-It writes `day_advice.json` and `report.html`. Results of the check on unseen days: `docs/results_day_plan.md`.
+It writes `day_advice.json` and `report.html`. Checked on 32 periods of random unseen days: every changed recommendation beat the current 40 s plan on fresh seeds and the claimed gains matched (`docs/results_day_plan.md`; the baseline is a weak plan, and the re-timed greens are often under 15 s, so pedestrians must be handled before applying them).
 
 ## Results at a glance
 
