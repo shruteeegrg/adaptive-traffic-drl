@@ -34,3 +34,9 @@
 - `04177d7` — feat: Signal Studio, the client web app (`traffic-drl serve`)
 - `3288f96` — feat: generalist agent v2 trained on client-style traffic
 - `fb06e4b` — chore: standard layout, results grouped under `results/`
+
+## Addendum: day plan (Green-Light-style)
+
+- `traffic-drl advise-day` and a Day plan tab in Signal Studio: for each period of the day, a recommended timing without detectors (re-timed fixed plan) and with detectors (density rule).
+- Checked on 32 random unseen periods: every changed recommendation beat the 40 s plan on fresh seeds (0 worse), claims matched (-53% without, -67% with detectors).
+- Caveats: the 40 s baseline is weak, and 25 of 28 re-timed plans have a green under 15 s (pedestrians not modelled). Next: pedestrian-safe minimum green.
