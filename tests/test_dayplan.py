@@ -14,7 +14,16 @@ def test_webster_plan_sums_to_the_cycle_and_follows_traffic():
     assert len(greens) == 4
     assert sum(greens) + 3 * 4 == pytest.approx(120, abs=3)        # greens + yellows ~ cycle (rounding)
     assert greens[1] > greens[0] and greens[3] > greens[2]         # order east, north, west, south
-    assert min(greens) >= 10
+    assert min(greens) >= dayplan.PEDESTRIAN_GREEN
+
+
+def test_webster_plan_respects_the_floor_and_skips_cycles_that_cannot_fit_it():
+    greens = dayplan.webster_plan({"east": 20, "north": 500, "west": 20, "south": 500}, "one_road_at_a_time", 120, min_green=15)
+    assert min(greens) == 15 and greens[1] > 30
+    assert dayplan.webster_plan(RATES, "one_road_at_a_time", 60, min_green=15) is None       # 4 x 15 s + 4 x 3 s > 60 s
+    assert dayplan.webster_plan(RATES, "one_road_at_a_time", 60, min_green=8) is not None
+    labels = [l for l, _ in dayplan.candidate_plans(RATES, "one_road_at_a_time", [40.0] * 4)]
+    assert "cycle60" not in labels and labels
 
 
 def test_webster_plan_pairs_has_two_phases():
