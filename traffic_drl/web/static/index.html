@@ -18,6 +18,7 @@
     <button data-step="2" disabled><b>2</b> Live comparison</button>
     <button data-step="3" disabled><b>3</b> Verdict &amp; report</button>
     <button data-step="4" disabled><b>4</b> Train your agent</button>
+    <button data-step="5" id="dayTab">Day plan</button>
   </nav>
 </header>
 
@@ -76,6 +77,7 @@
           <div id="traffic-error" class="error" hidden></div>
         </div>
         <button class="cta" id="goCompare">Compare controllers live <span aria-hidden="true">→</span></button>
+        <button class="ghost" id="goDay">Plan the whole day instead →</button>
       </aside>
     </div>
   </section>
@@ -146,6 +148,36 @@
       <button class="ghost" id="cancelTrain">Cancel training</button>
     </div>
     <div id="trainresult" hidden></div>
+  </section>
+
+  <!-- 5 ─ day plan -->
+  <section id="step5" class="step">
+    <div class="intro">
+      <h1>A timing for every part of the day</h1>
+      <p class="lead">Traffic changes through the day, so one plan is rarely right all day. Enter the vehicle counts for each period. For each one you get a recommended timing, with and without vehicle detectors, tested against your current plan on the same traffic.</p>
+    </div>
+    <div class="card" id="daysettings"><p class="hint" id="dayuses"></p></div>
+    <div class="card daycard">
+      <h3>Periods of the day</h3>
+      <div class="presets" id="daypresets"><button id="dayDefault">Typical weekday</button><button id="dayClear" class="ghost">Clear</button></div>
+      <div class="dayscroll"><table class="daytable" id="daytable"><thead><tr><th>Period</th><th>Hours</th><th>East</th><th>North</th><th>West</th><th>South</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="hint">Vehicles per hour on each road. Hours are optional; with them the day total is weighted by how long each period lasts.</p>
+      <div class="row dayrow"><button class="ghost" id="dayAdd">Add a period</button><span class="hint" id="dayerr"></span></div>
+    </div>
+    <div class="card evalcfg" id="daycfg">
+      <div>
+        <h3>Runs per option</h3>
+        <div class="seg" id="dayruns" role="group"><button data-v="10">10 <small>quick look</small></button><button data-v="30" class="on">30 <small>moderate</small></button><button data-v="100">100 <small>firm</small></button></div>
+        <p class="hint" id="daytime"></p>
+      </div>
+      <button class="cta" id="startDay">Recommend a timing for each period</button>
+    </div>
+    <div class="card" id="dayprogress" hidden>
+      <h3>Testing the options</h3>
+      <div class="bar"><i id="daybar"></i></div>
+      <p class="hint" id="daytext"></p>
+    </div>
+    <div id="dayresult" hidden></div>
   </section>
 </main>
 

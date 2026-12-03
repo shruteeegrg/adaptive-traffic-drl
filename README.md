@@ -37,6 +37,17 @@ traffic-drl compare --config configs/dqn_v_dqfd.yaml --scenarios tidal,rush_hour
 that needs both statistical and practical significance. Train an agent with `traffic-drl train` or run a seed sweep with
 `traffic-drl sweep` (see `configs/` for the recipes).
 
+**A timing for every part of the day** (in the style of Google's Green Light): describe the day as periods with vehicle counts
+per road (see `intake.build_day`), then
+
+```bash
+traffic-drl advise-day --spec day.yaml --episodes 30 --out-dir out/day     # or the "Day plan" tab in Signal Studio
+```
+
+For each period it tests the current plan, re-timed fixed plans (cycle 60 to 160 s, green split in proportion to traffic) and the
+density rule on the same traffic, and recommends one option without detectors (a fixed timetable) and one with detectors.
+It writes `day_advice.json` and `report.html`. Results of the check on unseen days: `docs/results_day_plan.md`.
+
 ## Results at a glance
 
 The question: *when is a learned signal controller worth it against a simple, well-tuned rule?* All numbers are 100
@@ -57,7 +68,7 @@ is an assumption to be checked against its source; motorcycles queue in single f
 
 ```
 traffic_drl/          installable package
-  cli.py               CLI entry point (train / sweep / compare / intake / advise / report / train-job / serve / demo)
+  cli.py               CLI entry point (train / sweep / compare / intake / advise / advise-day / report / train-job / serve / demo)
   env/                 config-driven SUMO/TraCI environment wrapper
   agent/               Q-table baseline + hand-written MLP + DQN agent
   baseline/            fixed-time controller and the density rule (the benchmark to beat)

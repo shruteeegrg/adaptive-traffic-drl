@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from traffic_drl import demo_core as core  # noqa: E402
 from traffic_drl import training_job as tj  # noqa: E402
+from traffic_drl.web import server  # noqa: E402
 from traffic_drl.web.server import create_app  # noqa: E402
 
 HERE = os.path.dirname(__file__)
@@ -148,3 +149,36 @@ def test_one_road_comparison_has_no_agent_and_passes_the_junction_config_and_pla
 def test_training_is_refused_for_the_one_road_layout(client):
     sid = client.post("/api/scenario", json=ONE_ROAD).json()["id"]
     assert client.post("/api/train", json={"scenario_id": sid}).status_code == 400
+
+
+def test_day_plan_rejects_a_bad_day(client):
+    r = client.post("/api/day", json={"periods": [{"label": "Only", "rates": {"east": 100}}], "phases": "one_road_at_a_time"})
+    assert r.status_code == 422 and "between 2 and" in r.json()["error"]
+
+
+def test_day_plan_starts_a_job_and_reports_progress(client, monkeypatch):
+    import json as _json
+    started = {}
+
+    class FakeProc:
+        def poll(self):
+            return 0
+
+    def fake_popen(cmd, **_):
+        started["cmd"] = cmd
+        out = __import__("pathlib").Path(cmd[cmd.index("--out-dir") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "day_advice.json").write_text(_json.dumps({"headline": "ok", "periods": []}))
+        (out / "report.html").write_text("<html></html>")
+        return FakeProc()
+
+    monkeypatch.setattr(server.subprocess, "Popen", fake_popen)
+    periods = [{"label": "Night", "hours": "22:00-06:00", "rates": {"east": 40, "north": 60, "west": 40, "south": 60}},
+               {"label": "Peak", "rates": {"east": 200, "north": 400, "west": 200, "south": 400}}]
+    r = client.post("/api/day", json={"periods": periods, "phases": "one_road_at_a_time", "current_green": {"east": 40, "north": 40, "west": 40, "south": 40}})
+    assert r.status_code == 200
+    assert "advise-day" in started["cmd"] and started["cmd"][started["cmd"].index("--episodes") + 1] == "30"
+    polled = client.get("/api/day/" + r.json()["id"]).json()
+    assert polled["state"] == "done" and polled["advice"]["headline"] == "ok"
+    assert client.get(polled["report_url"]).status_code == 200
+    assert client.get("/api/day/nope-not-there").status_code == 404

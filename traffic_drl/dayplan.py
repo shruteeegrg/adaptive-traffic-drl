@@ -133,9 +133,8 @@ def _run_period(job: dict) -> dict:
             "values": values, "ci95": ci}
 
 
-def advise_day(built: dict, out_dir: str, config: str, episodes: int = 30, tune_episodes: int = 5, workers: int = None,
-               log=print) -> dict:
-    """Recommend a timing for each period of a day built by `intake.build_day`. Writes out_dir/day_advice.json."""
+def period_jobs(built: dict, out_dir: str, config: str, episodes: int, tune_episodes: int) -> list:
+    """One job per period (run by `_run_period`, possibly in a pool shared with other days)."""
     if episodes < 2 or tune_episodes < 2:
         raise ValueError("episodes and tune_episodes must each be at least 2 (the comparison needs two runs to judge a difference)")
     layout, current = built["layout"], built["fixed_plan"]
@@ -146,13 +145,13 @@ def advise_day(built: dict, out_dir: str, config: str, episodes: int = 30, tune_
         jobs.append({"config": config, "scenario_yaml": p["scenario_yaml"], "current": current, "rule": rule_spec,
                      "candidates": candidate_plans(p["rates"], layout, current), "episodes": episodes,
                      "tune_episodes": tune_episodes, "out_dir": os.path.join(out_dir, f"period{i}")})
-    for job in jobs:
-        os.makedirs(job["out_dir"], exist_ok=True)
-    workers = workers or min(len(jobs), max(1, (os.cpu_count() or 2) - 1), 6)
-    log(f"day plan: {len(jobs)} periods, {workers} at a time")
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(_run_period, jobs))
+        os.makedirs(jobs[-1]["out_dir"], exist_ok=True)
+    return jobs
 
+
+def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episodes: int) -> dict:
+    """Turn the per-period results of `_run_period` into the day's advice and write out_dir/day_advice.json."""
+    layout, current = built["layout"], built["fixed_plan"]
     periods = []
     for p, res in zip(built["periods"], results):
         rec = recommend_period(res["values"])
@@ -176,6 +175,17 @@ def advise_day(built: dict, out_dir: str, config: str, episodes: int = 30, tune_
     with open(os.path.join(out_dir, "day_advice.json"), "w") as f:
         json.dump(advice, f, indent=2)
     return advice
+
+
+def advise_day(built: dict, out_dir: str, config: str, episodes: int = 30, tune_episodes: int = 5, workers: int = None,
+               log=print) -> dict:
+    """Recommend a timing for each period of a day built by `intake.build_day`. Writes out_dir/day_advice.json."""
+    jobs = period_jobs(built, out_dir, config, episodes, tune_episodes)
+    workers = workers or min(len(jobs), max(1, (os.cpu_count() or 2) - 1), 6)
+    log(f"day plan: {len(jobs)} periods, {workers} at a time")
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(_run_period, jobs))
+    return assemble(built, results, out_dir, episodes, tune_episodes)
 
 
 def headline(periods: list, summary: dict, confidence: str, episodes: int) -> str:
