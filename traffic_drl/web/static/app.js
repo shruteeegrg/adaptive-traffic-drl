@@ -11,8 +11,8 @@ const TYPES = [
   { key: "goods", label: "Light goods", color: "#2f9e9e", len: 27, wid: 12 },
 ];
 const CONTROLLERS = [
-  { key: "fixed", name: "Fixed timer", color: "#8a8985", sub: "Alternates every 40 seconds, whatever the traffic does." },
-  { key: "rule", name: "Density rule", color: "#eb6834", sub: "Counts vehicles on each road, skips a road nobody is waiting on, and ends each green early when the road empties." },
+  { key: "fixed", name: "Your current timing", color: "#8a8985", sub: "The same green times all day, whatever the traffic does." },
+  { key: "rule", name: "Smart timing", color: "#eb6834", sub: "Counts the vehicles waiting on each road, skips a road nobody is waiting on, and ends a green early when the road empties." },
   { key: "dqn", name: "Trained agent", color: "#2a78d6", sub: "A neural network that learned its policy in the simulator." },
 ];
 const PRESETS = [
@@ -64,14 +64,14 @@ function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
   $$("#steps button").forEach((b) => {
     const k = +b.dataset.step;
-    b.classList.toggle("on", k === n); b.disabled = k > state.unlocked && k !== 5;
+    b.classList.toggle("on", k === n); b.disabled = k > state.unlocked && k > 0 && k !== 5;
     b.classList.toggle("done", k < n && k <= state.unlocked);
   });
   window.scrollTo({ top: 0 });
   if (n === 4) syncTrainUI();
   if (n === 1) startJunction(); else stopJunction();
 }
-function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#steps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked && +b.dataset.step !== 5; }); }
+function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#steps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked && +b.dataset.step > 0 && +b.dataset.step !== 5; }); }
 $("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) goStep(+b.dataset.step); });
 
 /* ───────────── step 1: traffic ───────────── */
@@ -455,45 +455,59 @@ function bindTrain() {
 /* ───────────── step 5: day plan ───────────── */
 const DAY_DEFAULT = [
   { label: "Night", hours: "22:00-06:00", rates: { east: 40, north: 60, west: 40, south: 60 } },
-  { label: "Morning peak", hours: "07:00-10:00", rates: { east: 200, north: 400, west: 200, south: 400 } },
+  { label: "Morning rush", hours: "07:00-10:00", rates: { east: 200, north: 400, west: 200, south: 400 } },
   { label: "Midday", hours: "10:00-16:00", rates: { east: 150, north: 250, west: 150, south: 250 } },
-  { label: "Evening peak", hours: "16:00-19:00", rates: { east: 350, north: 250, west: 350, south: 250 } },
+  { label: "Evening rush", hours: "16:00-19:00", rates: { east: 350, north: 250, west: 350, south: 250 } },
 ];
 const DAY_ORDER = ["east", "north", "west", "south"], DAY_MAX = 8;
 state.day = structuredClone(DAY_DEFAULT); state.dayRuns = 30;
-const CHOICE = { current: "Keep the current plan", retimed: "Use the re-timed plan", rule: "Use the density rule" };
+function renderDayJunction() {
+  $$("#daylayout button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.t.phases));
+  $("#daylayouthint").textContent = isPairs() ? "North and south get green together, then east and west get green together."
+    : "Each road gets its own green in turn (east, north, west, south), while the other three wait. This is the usual arrangement at a Kathmandu junction.";
+  $("#daygreens").innerHTML = phaseList().map((p) => `<label>${p.label}<input type="number" min="5" max="180" step="1" data-k="${p.key}" value="${state.t.green[p.key]}"></label>`).join("");
+  $$("#daygreens input").forEach((i) => i.addEventListener("input", () => {
+    state.t.green[i.dataset.k] = Math.max(5, Math.min(180, +i.value || 5)); dayCycle(); store.set({ t: state.t });
+  }));
+  dayCycle();
+}
+function dayCycle() {
+  const p = planText();
+  $("#daycycle").textContent = `That means a full round takes ${p.cycle} seconds, and a road waits about ${p.reds} on red before its next green.`;
+}
 function renderDayRows() {
+  renderDayJunction();
   const body = $("#daytable tbody"); body.innerHTML = "";
   state.day.forEach((p, i) => {
     const tr = el("tr");
-    tr.innerHTML = `<td><input data-i="${i}" data-f="label" aria-label="Period name" maxlength="40"></td><td><input data-i="${i}" data-f="hours" aria-label="Hours" placeholder="07:00-10:00" maxlength="11"></td>` +
+    tr.innerHTML = `<td><input data-i="${i}" data-f="label" aria-label="Name of this part of the day" maxlength="40"></td><td><input data-i="${i}" data-f="hours" aria-label="Hours" placeholder="07:00-10:00" maxlength="11"></td>` +
       DAY_ORDER.map((a) => `<td><input type="number" min="0" max="1500" step="10" data-i="${i}" data-r="${a}" aria-label="${cap(a)} vehicles per hour"></td>`).join("") +
-      `<td><button class="ghost" data-del="${i}" aria-label="Remove period" ${state.day.length <= 2 ? "disabled" : ""}>×</button></td>`;
+      `<td><button class="ghost" data-del="${i}" aria-label="Remove this part of the day" ${state.day.length <= 2 ? "disabled" : ""}>×</button></td>`;
     $('[data-f="label"]', tr).value = p.label; $('[data-f="hours"]', tr).value = p.hours;
     DAY_ORDER.forEach((a) => { $(`[data-r="${a}"]`, tr).value = p.rates[a]; });
     body.append(tr);
   });
   $("#dayAdd").disabled = state.day.length >= DAY_MAX;
-  const g = phaseList().map((p) => state.t.green[p.key]).join(" / ");
-  $("#dayuses").innerHTML = `Uses the signal layout, current green time and vehicle mix from step 1: <b>${isPairs() ? "opposite roads together" : "one road at a time"}</b>, green ${g} s. <a href="#" id="dayBack">Change them</a>`;
-  $("#dayBack").addEventListener("click", (e) => { e.preventDefault(); goStep(1); });
   dayEstimate();
 }
 function dayEstimate() {
   const n = state.day.length, min = Math.max(1, Math.round((10 + (state.dayRuns * 3 + 6 * 4) * 1.7 * Math.ceil(n / 5)) / 60));
-  $("#daytime").textContent = `Takes about ${min} minute${min > 1 ? "s" : ""} for ${n} periods. You can leave the page open.`;
+  $("#daytime").textContent = `Takes about ${min} minute${min > 1 ? "s" : ""} for ${n} parts of the day. You can leave the page open.`;
 }
 function bindDay() {
+  $("#choosePlan").addEventListener("click", () => { goStep(5); renderDayRows(); });
+  $("#chooseLive").addEventListener("click", () => goStep(1));
   $("#goDay").addEventListener("click", () => { goStep(5); renderDayRows(); });
   $("#dayTab").addEventListener("click", renderDayRows);
+  $("#daylayout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderDayJunction(); store.set({ t: state.t }); });
   $("#daytable").addEventListener("input", (e) => {
     const t = e.target, p = state.day[+t.dataset.i]; if (!p) return;
     if (t.dataset.f) p[t.dataset.f] = t.value; else if (t.dataset.r) p.rates[t.dataset.r] = Math.max(0, Math.min(1500, +t.value || 0));
   });
   $("#daytable").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (b && state.day.length > 2) { state.day.splice(+b.dataset.del, 1); renderDayRows(); } });
-  $("#dayAdd").addEventListener("click", () => { state.day.push({ label: `Period ${state.day.length + 1}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } }); renderDayRows(); });
+  $("#dayAdd").addEventListener("click", () => { state.day.push({ label: `Part ${state.day.length + 1}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } }); renderDayRows(); });
   $("#dayDefault").addEventListener("click", () => { state.day = structuredClone(DAY_DEFAULT); renderDayRows(); });
-  $("#dayClear").addEventListener("click", () => { state.day = state.day.slice(0, 2).map((p, i) => ({ label: `Period ${i + 1}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } })); renderDayRows(); });
+  $("#dayClear").addEventListener("click", () => { state.day = state.day.slice(0, 2).map((p, i) => ({ label: `Part ${i + 1}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } })); renderDayRows(); });
   $("#dayruns").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.dayRuns = +b.dataset.v; $$("#dayruns button").forEach((x) => x.classList.toggle("on", x === b)); dayEstimate(); });
   $("#startDay").addEventListener("click", startDay);
 }
@@ -509,27 +523,41 @@ async function startDay() {
     let r; try { r = await api("/api/day/" + run.id); } catch (e) { clearInterval(state.dayPoll); toast(e.message); return; }
     if (r.state === "running") {
       $("#daybar").style.width = Math.max(3, (r.finished / r.total) * 100) + "%";
-      $("#daytext").textContent = `${r.finished} of ${r.total} periods finished · ${r.episodes} runs per option · ${Math.round((Date.now() - began) / 1000)} s elapsed.`;
+      $("#daytext").textContent = `${r.finished} of ${r.total} parts of the day finished · ${Math.round((Date.now() - began) / 1000)} seconds so far.`;
     } else {
       clearInterval(state.dayPoll); $("#dayprogress").hidden = true; $("#daycfg").hidden = false;
-      if (r.state === "done") renderDay(r); else toast("The day plan failed: " + (r.message || "unknown error").split("\n").pop(), 9000);
+      if (r.state === "done") renderDay(r); else toast("Something went wrong: " + (r.message || "unknown error").split("\n").pop(), 9000);
     }
   };
   state.dayPoll = setInterval(tick, 2000); tick();
 }
-function renderDay(r) {
-  const a = r.advice, root = $("#dayresult"), pct = (v) => (v === 0 ? "no change" : `${v > 0 ? "+" : ""}${Math.round(v)}%`);
+function dayWords(a) {
+  const less = (v) => (Math.round(v) === 0 ? "no change" : v < 0 ? `${Math.round(-v)}% less waiting` : `${Math.round(v)}% more waiting`);
   const gs = (g) => g.map((v) => Math.round(v)).join(" / ");
-  const rows = a.periods.map((p) => {
-    const nd = p.without_detectors, wd = p.with_detectors;
-    const plan = nd.choice === "retimed" ? `<br><small>green ${gs(p.retimed.green_seconds)} s, cycle ${p.retimed.cycle_seconds} s</small>` : "";
-    return `<tr><td><b></b><br><small></small></td><td>${CHOICE[nd.choice]}${plan}</td><td class="n">${pct(nd.change_pct)}</td><td>${CHOICE[wd.choice]}</td><td class="n">${pct(wd.change_pct)}</td></tr>`;
-  }).join("");
-  root.innerHTML = `<div class="card dayres"><h3>Recommendation</h3><p class="headline"></p>
-    <div class="dayscroll"><table class="daytable"><thead><tr><th>Period</th><th>Without detectors</th><th class="n">Waiting</th><th>With detectors</th><th class="n">Waiting</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">Change in vehicles waiting against your current plan, on the same traffic. A re-timed plan is a fixed timetable; it can be set on any controller. The density rule needs vehicle detectors.</p>
+  const what = (p, d) => d.choice === "current" ? "Keep today's timing"
+    : d.choice === "retimed" ? `Change the green times to <b>${gs(p.retimed.green_seconds)}</b> seconds`
+    : "Use smart timing: green goes to the road with more vehicles waiting";
+  return { less, what };
+}
+function renderDay(r) {
+  const a = r.advice, root = $("#dayresult"), { less, what } = dayWords(a), s = a.summary;
+  const order = phaseList().map((p) => p.label).join(" / ");
+  const rows = a.periods.map((p) => `<tr><td><b></b><br><small></small></td><td>${what(p, p.without_detectors)}</td><td class="n">${less(p.without_detectors.change_pct)}</td><td>${what(p, p.with_detectors)}</td><td class="n">${less(p.with_detectors.change_pct)}</td></tr>`).join("");
+  const changed = a.periods.filter((p) => p.without_detectors.choice !== "current").length;
+  root.innerHTML = `<div class="card dayres"><h3>What to do</h3>
+    <p class="headline"></p>
+    <p class="hint">Green times are in the order <b>${order}</b>. Every green is at least 15 seconds so pedestrians have time to cross.</p>
+    <div class="dayscroll"><table class="daytable"><thead><tr><th>Part of the day</th><th>If you only change the timer</th><th class="n">Result</th><th>If the junction has vehicle sensors</th><th class="n">Result</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <details class="how"><summary>What do these mean?</summary>
+      <p><b>Change the timer:</b> set different green times at different hours. This works on any signal controller and needs no sensors.</p>
+      <p><b>Smart timing:</b> needs sensors or cameras that count vehicles waiting. It adapts every few seconds, so it usually does best.</p>
+      <p><b>Result:</b> how many vehicles are waiting on average, compared with your current timing, in the same simulated traffic.</p></details>
+    <p class="hint">This is advice from a simulation. Have an engineer check it, try it on site, and measure the real effect.</p>
     <a class="cta linkbtn" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a></div>`;
-  $(".headline", root).textContent = a.headline;
+  const nd = s.change_without_detectors_pct, wd = s.change_with_detectors_pct;
+  $(".headline", root).textContent = changed === 0
+    ? "Your current timing is already fine for this traffic in every part of the day."
+    : `Change the timing in ${changed} of ${a.periods.length} parts of the day. Over the whole day that means about ${Math.round(-nd)}% less waiting with just a new timer` + (wd < nd - 5 ? `, or about ${Math.round(-wd)}% less with vehicle sensors.` : ".");
   $$("tbody tr", root).forEach((tr, i) => { $("b", tr).textContent = a.periods[i].label; $("small", tr).textContent = a.periods[i].hours || ""; });
   root.hidden = false;
 }
@@ -538,4 +566,4 @@ function renderDay(r) {
 bindDay();
 bindTraffic(); bindCompare(); bindEval(); bindTrain(); buildTrio();
 loadAgents().catch((e) => toast("Could not load the agents: " + e.message));
-goStep(1);
+goStep(0);
