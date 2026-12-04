@@ -66,7 +66,7 @@ def main():
 
     env = TraciEnv(args.config, scenario=train_paths)
     make_sel_env = lambda: TraciEnv(args.config, scenario=select_paths)   # noqa: E731
-    agent = DQNAgent.from_config(cfg, state_dim=env.state_size)
+    agent = DQNAgent.from_config(cfg, state_dim=env.state_size, n_actions=env.n_actions)
     best_path = os.path.join(args.out_dir, "best.npz")
     started = time.time()
     log = open(os.path.join(args.out_dir, "progress.log"), "w", buffering=1)

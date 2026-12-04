@@ -1,0 +1,695 @@
+[
+ {
+  "name": "train_00",
+  "description": "balanced pattern, heavy axis about 1109 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 620,
+   "south": 600,
+   "east": 530,
+   "west": 580
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4648,
+   "car": 0.3211,
+   "bus": 0.0866,
+   "goods": 0.1276
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_01",
+  "description": "uneven pattern, heavy axis about 641 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 260,
+   "south": 340,
+   "east": 60,
+   "west": 80
+  },
+  "vehicle_mix": "cars",
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_02",
+  "description": "flipping pattern, heavy axis about 783 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 420,
+    "south": 420,
+    "east": 160,
+    "west": 180
+   },
+   {
+    "minutes": 15.0,
+    "north": 160,
+    "east": 420,
+    "south": 180,
+    "west": 420
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.4109,
+   "car": 0.412,
+   "bus": 0.0553,
+   "goods": 0.1218
+  },
+  "turns": {
+   "left": 0.14,
+   "right": 0.0
+  },
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_03",
+  "description": "balanced pattern, heavy axis about 189 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 110,
+   "south": 110,
+   "east": 90,
+   "west": 70
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.501,
+   "car": 0.3615,
+   "bus": 0.1049,
+   "goods": 0.0326
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_04",
+  "description": "uneven pattern, heavy axis about 230 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 20,
+   "south": 20,
+   "east": 100,
+   "west": 140
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.5293,
+   "car": 0.1823,
+   "bus": 0.1311,
+   "goods": 0.1573
+  },
+  "turns": {
+   "left": 0.01,
+   "right": 0.06
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_05",
+  "description": "flipping pattern, heavy axis about 406 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 80,
+    "south": 80,
+    "east": 170,
+    "west": 240
+   },
+   {
+    "minutes": 15.0,
+    "north": 170,
+    "east": 80,
+    "south": 240,
+    "west": 80
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.4871,
+   "car": 0.1873,
+   "bus": 0.1422,
+   "goods": 0.1834
+  },
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_06",
+  "description": "balanced pattern, heavy axis about 385 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 200,
+   "south": 220,
+   "east": 170,
+   "west": 170
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4783,
+   "car": 0.3155,
+   "bus": 0.0637,
+   "goods": 0.1424
+  },
+  "turns": {
+   "left": 0.14,
+   "right": 0.18
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_07",
+  "description": "uneven pattern, heavy axis about 361 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 150,
+   "south": 160,
+   "east": 70,
+   "west": 80
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4207,
+   "car": 0.3635,
+   "bus": 0.1072,
+   "goods": 0.1086
+  },
+  "turns": {
+   "left": 0.13,
+   "right": 0.11
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_08",
+  "description": "flipping pattern, heavy axis about 191 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 100,
+    "south": 100,
+    "east": 20,
+    "west": 20
+   },
+   {
+    "minutes": 15.0,
+    "north": 20,
+    "east": 100,
+    "south": 20,
+    "west": 100
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.5443,
+   "car": 0.1815,
+   "bus": 0.0413,
+   "goods": 0.2329
+  },
+  "turns": {
+   "left": 0.09,
+   "right": 0.13
+  },
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_09",
+  "description": "balanced pattern, heavy axis about 802 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 420,
+   "south": 380,
+   "east": 480,
+   "west": 470
+  },
+  "vehicle_mix": "cars",
+  "turns": {
+   "left": 0.09,
+   "right": 0.05
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_10",
+  "description": "uneven pattern, heavy axis about 884 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 200,
+   "south": 140,
+   "east": 480,
+   "west": 400
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4457,
+   "car": 0.4008,
+   "bus": 0.1011,
+   "goods": 0.0523
+  },
+  "turns": {
+   "left": 0.03,
+   "right": 0.14
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_11",
+  "description": "flipping pattern, heavy axis about 633 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 280,
+    "south": 360,
+    "east": 80,
+    "west": 90
+   },
+   {
+    "minutes": 15.0,
+    "north": 80,
+    "east": 280,
+    "south": 90,
+    "west": 360
+   }
+  ],
+  "vehicle_mix": "cars",
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_12",
+  "description": "balanced pattern, heavy axis about 98 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 60,
+   "south": 40,
+   "east": 40,
+   "west": 40
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4803,
+   "car": 0.4026,
+   "bus": 0.0745,
+   "goods": 0.0426
+  },
+  "turns": {
+   "left": 0.19,
+   "right": 0.07
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_13",
+  "description": "uneven pattern, heavy axis about 104 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 10,
+   "south": 10,
+   "east": 40,
+   "west": 40
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4276,
+   "car": 0.3822,
+   "bus": 0.0756,
+   "goods": 0.1147
+  },
+  "turns": {
+   "left": 0.03,
+   "right": 0.01
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_14",
+  "description": "flipping pattern, heavy axis about 151 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 20,
+    "south": 20,
+    "east": 80,
+    "west": 70
+   },
+   {
+    "minutes": 15.0,
+    "north": 80,
+    "east": 20,
+    "south": 70,
+    "west": 20
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.2829,
+   "car": 0.4528,
+   "bus": 0.1431,
+   "goods": 0.1212
+  },
+  "turns": {
+   "left": 0.07,
+   "right": 0.01
+  },
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_15",
+  "description": "balanced pattern, heavy axis about 266 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 120,
+   "south": 120,
+   "east": 120,
+   "west": 130
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.5313,
+   "car": 0.3336,
+   "bus": 0.0979,
+   "goods": 0.0371
+  },
+  "turns": {
+   "left": 0.04,
+   "right": 0.11
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_16",
+  "description": "uneven pattern, heavy axis about 141 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 80,
+   "south": 80,
+   "east": 20,
+   "west": 20
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4519,
+   "car": 0.3604,
+   "bus": 0.076,
+   "goods": 0.1117
+  },
+  "turns": {
+   "left": 0.01,
+   "right": 0.13
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_17",
+  "description": "flipping pattern, heavy axis about 108 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 60,
+    "south": 40,
+    "east": 20,
+    "west": 10
+   },
+   {
+    "minutes": 15.0,
+    "north": 20,
+    "east": 60,
+    "south": 10,
+    "west": 40
+   }
+  ],
+  "vehicle_mix": "cars",
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_18",
+  "description": "balanced pattern, heavy axis about 109 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 60,
+   "south": 50,
+   "east": 60,
+   "west": 60
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.3199,
+   "car": 0.4665,
+   "bus": 0.1096,
+   "goods": 0.1041
+  },
+  "turns": {
+   "left": 0.08,
+   "right": 0.15
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_19",
+  "description": "uneven pattern, heavy axis about 122 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 20,
+   "south": 20,
+   "east": 50,
+   "west": 60
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.2766,
+   "car": 0.5099,
+   "bus": 0.077,
+   "goods": 0.1365
+  },
+  "turns": {
+   "left": 0.03,
+   "right": 0.19
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_20",
+  "description": "flipping pattern, heavy axis about 456 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 190,
+    "south": 190,
+    "east": 100,
+    "west": 80
+   },
+   {
+    "minutes": 15.0,
+    "north": 100,
+    "east": 190,
+    "south": 80,
+    "west": 190
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.5456,
+   "car": 0.239,
+   "bus": 0.1069,
+   "goods": 0.1086
+  },
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_21",
+  "description": "balanced pattern, heavy axis about 143 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 80,
+   "south": 80,
+   "east": 70,
+   "west": 80
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4888,
+   "car": 0.3906,
+   "bus": 0.0228,
+   "goods": 0.0978
+  },
+  "turns": {
+   "left": 0.0,
+   "right": 0.05
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_22",
+  "description": "uneven pattern, heavy axis about 1201 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 140,
+   "south": 150,
+   "east": 690,
+   "west": 720
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.6802,
+   "car": 0.1623,
+   "bus": 0.046,
+   "goods": 0.1115
+  },
+  "turns": {
+   "left": 0.02,
+   "right": 0.03
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_23",
+  "description": "flipping pattern, heavy axis about 281 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 120,
+    "south": 140,
+    "east": 50,
+    "west": 40
+   },
+   {
+    "minutes": 15.0,
+    "north": 50,
+    "east": 120,
+    "south": 40,
+    "west": 140
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.4197,
+   "car": 0.3542,
+   "bus": 0.1891,
+   "goods": 0.037
+  },
+  "turns": {
+   "left": 0.03,
+   "right": 0.05
+  },
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_24",
+  "description": "balanced pattern, heavy axis about 721 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 360,
+   "south": 280,
+   "east": 420,
+   "west": 340
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.5024,
+   "car": 0.246,
+   "bus": 0.1385,
+   "goods": 0.1131
+  },
+  "turns": {
+   "left": 0.11,
+   "right": 0.06
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_25",
+  "description": "uneven pattern, heavy axis about 264 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 20,
+   "south": 20,
+   "east": 140,
+   "west": 100
+  },
+  "vehicle_mix": "cars",
+  "turns": {
+   "left": 0.18,
+   "right": 0.17
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_26",
+  "description": "flipping pattern, heavy axis about 86 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 10,
+    "south": 10,
+    "east": 40,
+    "west": 40
+   },
+   {
+    "minutes": 15.0,
+    "north": 40,
+    "east": 10,
+    "south": 40,
+    "west": 10
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.7761,
+   "car": 0.1272,
+   "bus": 0.052,
+   "goods": 0.0446
+  },
+  "turns": {
+   "left": 0.08,
+   "right": 0.18
+  },
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_27",
+  "description": "balanced pattern, heavy axis about 506 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 210,
+   "south": 280,
+   "east": 290,
+   "west": 280
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.4867,
+   "car": 0.2062,
+   "bus": 0.1147,
+   "goods": 0.1925
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_28",
+  "description": "uneven pattern, heavy axis about 543 veh/h (halved for one_road_at_a_time)",
+  "demand": {
+   "north": 50,
+   "south": 40,
+   "east": 300,
+   "west": 240
+  },
+  "vehicle_mix": {
+   "motorcycle": 0.5179,
+   "car": 0.3167,
+   "bus": 0.0453,
+   "goods": 0.1201
+  },
+  "turns": {
+   "left": 0.08,
+   "right": 0.09
+  },
+  "duration_minutes": 30,
+  "phases": "one_road_at_a_time"
+ },
+ {
+  "name": "train_29",
+  "description": "flipping pattern, heavy axis about 1196 veh/h (halved for one_road_at_a_time)",
+  "demand": [
+   {
+    "minutes": 15.0,
+    "north": 280,
+    "south": 310,
+    "east": 560,
+    "west": 620
+   },
+   {
+    "minutes": 15.0,
+    "north": 560,
+    "east": 280,
+    "south": 620,
+    "west": 310
+   }
+  ],
+  "vehicle_mix": {
+   "motorcycle": 0.2916,
+   "car": 0.5304,
+   "bus": 0.1029,
+   "goods": 0.0751
+  },
+  "turns": {
+   "left": 0.04,
+   "right": 0.17
+  },
+  "phases": "one_road_at_a_time"
+ }
+]

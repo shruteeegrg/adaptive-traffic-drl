@@ -59,12 +59,16 @@ def config_for(checkpoint: str) -> str:
 
 
 def build_run_command(controller: str, scenario_yaml: str, checkpoint: str, seed: int,
-                      delay: float, out_path: str) -> list:
+                      delay: float, out_path: str, config: str = None, green: str = None) -> list:
+    """`config` is the junction's own environment config (a one-road-at-a-time layout needs one); `green` is the
+    fixed plan, "40" or "40/30/40/30"."""
     # fixed and rule do not use the trained state; they run with the same config so all three see the same traffic
-    config = config_for(checkpoint) if controller == "dqn" else NEW_CONFIG
+    config = config or (config_for(checkpoint) if controller == "dqn" else NEW_CONFIG)
     cmd = [sys.executable, "-m", "traffic_drl.cli", "run", "--controller", CLI_CONTROLLER[controller],
            "--config", config, "--scenario", scenario_yaml, "--seed", str(seed),
            "--delay", str(delay), "--out", out_path]
+    if controller == "fixed" and green:
+        cmd += ["--green", green]
     if controller == "dqn":
         cmd += ["--checkpoint", checkpoint]
     return cmd
@@ -160,13 +164,15 @@ def final_results_markdown() -> str:
 
 
 def custom_spec(name: str, rates: dict, minutes: float = 30, swap: bool = False, mix_pct: dict = None,
-                turns_pct: dict = None) -> dict:
+                turns_pct: dict = None, phases: str = None, current_green: dict = None) -> dict:
     """A junction spec (see traffic_drl.intake) from the playground's controls.
 
     rates     vehicles per hour per approach {"east", "north", "west", "south"}
     swap      the busy and quiet axes trade rates halfway (a tidal pattern), as two equal periods
     mix_pct   {"motorcycle", "car", "bus", "goods"} percentages (any positive total; normalised). All zero -> cars.
     turns_pct {"left", "right"} percentages of each approach turning
+    phases    how the signal runs: "pairs" or "one_road_at_a_time" (omitted: the original pairs layout)
+    current_green  the junction's present green seconds per road {"east", ...}: the baseline to beat
     """
     from traffic_drl import intake
 
@@ -184,6 +190,10 @@ def custom_spec(name: str, rates: dict, minutes: float = 30, swap: bool = False,
         spec["duration_minutes"] = minutes
     t = turns_pct or {}
     spec["turns"] = {"left": t.get("left", 0) / 100.0, "right": t.get("right", 0) / 100.0}
+    if phases:
+        spec["phases"] = phases
+    if current_green:
+        spec["current_plan"] = {"green_seconds": {k: float(v) for k, v in current_green.items()}}
     return spec
 
 

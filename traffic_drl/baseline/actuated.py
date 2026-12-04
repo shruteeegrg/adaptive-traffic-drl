@@ -34,9 +34,12 @@ _NS_NAMES = ("north", "south")
 class DensityActuatedAgent:
     def __init__(self, queue_idx, phase_idx, elapsed_idx, ns_cols, ew_cols, queue_scale: float,
                  elapsed_scale: float, min_green: float = 10.0, max_green: float = 60.0,
-                 gap_queue: float = 0.0, ratio: float = 1.5, vehicles_idx=None, vehicle_scale: float = 1.0):
+                 gap_queue: float = 0.0, ratio: float = 1.5, vehicles_idx=None, vehicle_scale: float = 1.0,
+                 groups=None):
         self.queue_idx, self.phase_idx, self.elapsed_idx = queue_idx, phase_idx, elapsed_idx
         self.ns_cols, self.ew_cols = list(ns_cols), list(ew_cols)
+        # one list of approach columns per green phase, in phase order (default: north-south, then east-west)
+        self.groups = [list(g) for g in groups] if groups else [self.ns_cols, self.ew_cols]
         self.queue_scale, self.elapsed_scale = queue_scale, elapsed_scale
         self.min_green, self.max_green = float(min_green), float(max_green)
         self.gap_queue, self.ratio = float(gap_queue), float(ratio)
@@ -50,20 +53,22 @@ class DensityActuatedAgent:
         for needed in ("queue", "phase", "phase_elapsed"):
             if needed not in feats:
                 raise ValueError(f"the actuated controller needs the '{needed}' state feature")
-        n_app, n_act = len(config["approaches"]), 2
+        names = [a["name"] for a in config["approaches"]]
+        plan = config.get("phase_plan")
+        n_app, n_act = len(names), (len(plan) if plan else 2)
         sizes = {"queue": n_app, "waiting_time": n_app, "phase": n_act, "phase_elapsed": 1, "backlog": 1,
                  "vehicles": n_app}
         offsets, pos = {}, 0
         for f in feats:
             offsets[f] = pos
             pos += sizes[f]
-        names = [a["name"] for a in config["approaches"]]
+        groups = [[names.index(n) for n in g] for g in plan] if plan else None
         ns = [i for i, n in enumerate(names) if n in _NS_NAMES]
         ew = [i for i, n in enumerate(names) if n not in _NS_NAMES]
         return cls(queue_idx=offsets["queue"], phase_idx=offsets["phase"], elapsed_idx=offsets["phase_elapsed"],
                    ns_cols=ns, ew_cols=ew, queue_scale=cfg["queue_scale"],
                    elapsed_scale=cfg["phase_elapsed_scale"], vehicles_idx=offsets.get("vehicles"),
-                   vehicle_scale=cfg["vehicle_scale"], **params)
+                   vehicle_scale=cfg["vehicle_scale"], groups=groups, **params)
 
     def attach(self, env) -> "DensityActuatedAgent":
         """Give the controller detector-style counts from the environment (all vehicles on each approach)."""
@@ -78,18 +83,23 @@ class DensityActuatedAgent:
         return s[self.queue_idx:self.queue_idx + len(self.ns_cols) + len(self.ew_cols)] * self.queue_scale
 
     def act(self, state, greedy: bool = True) -> int:
+        """Stay or move to the next phase. The phases keep their order and a phase nobody is waiting for is skipped
+        (so every road with vehicles gets a turn each round, like a standard vehicle-actuated controller); the
+        current phase ends at the earliest when its minimum green is over, and then when it has emptied, when it
+        has reached its maximum, or when a waiting phase holds more than `ratio` times its vehicles."""
         s = np.asarray(state, dtype=np.float64)
         demand = self._demand(s)
-        current = int(np.argmax(s[self.phase_idx:self.phase_idx + 2]))     # 0 = north-south green, 1 = east-west
+        n = len(self.groups)
+        current = int(np.argmax(s[self.phase_idx:self.phase_idx + n]))
         elapsed = s[self.elapsed_idx] * self.elapsed_scale
-        ns_q, ew_q = float(demand[self.ns_cols].sum()), float(demand[self.ew_cols].sum())
-        cur_q, other_q = (ns_q, ew_q) if current == 0 else (ew_q, ns_q)
-        other = 1 - current
-
-        if elapsed < self.min_green or other_q <= 0:
+        counts = [float(demand[g].sum()) for g in self.groups]
+        cur_q = counts[current]
+        waiting = [(current + k) % n for k in range(1, n)]
+        nxt = next((p for p in waiting if counts[p] > 0), None)       # the next phase in order that has vehicles
+        if elapsed < self.min_green or nxt is None:
             return current
-        if elapsed >= self.max_green or cur_q <= self.gap_queue or other_q > self.ratio * cur_q:
-            return other
+        if elapsed >= self.max_green or cur_q <= self.gap_queue or max(counts[p] for p in waiting) > self.ratio * cur_q:
+            return nxt
         return current
 
     def reset(self) -> None:
