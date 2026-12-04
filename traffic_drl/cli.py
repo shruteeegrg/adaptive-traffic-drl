@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--checkpoint", default="checkpoints/dqn_final.npz", help="DQN checkpoint (dqn controller only)")
     run.add_argument("--seed", type=int, default=40000, help="SUMO seed (same seed = same traffic)")
     run.add_argument("--delay", type=float, default=0.0, help="Seconds to pause per decision, for watchable playback")
-    run.add_argument("--green", type=int, default=42, help="Fixed-time green duration in seconds")
+    run.add_argument("--green", default="42", help="Fixed-time green in seconds: one number, or one per phase like 40/30/40/30")
     run.add_argument("--out", required=True, help="JSON-lines output path")
 
     plot = sub.add_parser("plot", help="Draw charts from saved logs and results")
@@ -123,6 +123,15 @@ def build_parser() -> argparse.ArgumentParser:
     advise.add_argument("--dqn", action="append", default=[], metavar="[LABEL=]CHECKPOINT[@CONFIG]",
                         help="A DQN trained for THIS junction's demand, as another candidate (label must start with 'dqn')")
     advise.add_argument("--out-dir", default="advice", help="Where advice.json and the comparison files go")
+
+    day = sub.add_parser("advise-day", help="Recommend a timing for every period of a day (night, peaks, ...) from a day spec")
+    day.add_argument("--spec", required=True, help="Day spec YAML (see traffic_drl.intake.build_day)")
+    day.add_argument("--episodes", type=int, default=30, help="Test runs per option and period (default 30; under 30 is preliminary)")
+    day.add_argument("--tune-episodes", type=int, default=5, help="Selection runs per candidate plan (default 5)")
+    day.add_argument("--min-green", type=float, default=15.0,
+                     help="Shortest green any road may get, in seconds (default 15: enough for pedestrians to cross a 7 m road)")
+    day.add_argument("--workers", type=int, default=None, help="Periods simulated at once (default: up to 6)")
+    day.add_argument("--out-dir", default="day_advice", help="Where day_advice.json, report.html and the comparison files go")
 
     tj = sub.add_parser("train-job", help="Train a DQN for one scenario (several seeds, keep the best); writes progress to status.json")
     tj.add_argument("--scenario", required=True)
@@ -193,7 +202,7 @@ def _train(args) -> int:
         agent = QTableAgent.from_config(config)
         ckpt_name = "qtable.json"
     else:
-        agent = DQNAgent.from_config(config, state_dim=state_size)
+        agent = DQNAgent.from_config(config, state_dim=state_size, n_actions=getattr(env, "n_actions", 2))
         ckpt_name = "dqn.npz"
 
     os.makedirs(args.out_dir, exist_ok=True)
@@ -235,13 +244,19 @@ def _run(args) -> int:
     env = TraciEnv(args.config, scenario=args.scenario, seed=args.seed)
     try:
         if args.controller == "fixed":
-            agent = FixedTimeAgent(green_steps=max(1, round(args.green / env.decision_interval)))
+            from traffic_drl import compare as compare_mod
+
+            agent = compare_mod.build_agent("fixed", str(args.green), config, env)
         elif args.controller == "actuated":
+            from traffic_drl import layouts
             from traffic_drl.baseline import DensityActuatedAgent
 
-            agent = DensityActuatedAgent.from_config(config, **ACTUATED_DEFAULTS).attach(env)
+            rule = layouts.DEFAULT_RULES[layouts.layout_of(env.phase_plan)] if layouts.layout_of(env.phase_plan) in layouts.DEFAULT_RULES else None
+            params = ({"min_green": rule["min"], "max_green": rule["max"], "ratio": rule["ratio"], "gap_queue": rule["gap"]}
+                      if rule else ACTUATED_DEFAULTS)
+            agent = DensityActuatedAgent.from_config(config, **params).attach(env)
         else:
-            agent = DQNAgent.from_config(config, state_dim=env.state_size)
+            agent = DQNAgent.from_config(config, state_dim=env.state_size, n_actions=env.n_actions)
             try:
                 agent.load(args.checkpoint)
             except (OSError, ValueError) as e:
@@ -310,7 +325,7 @@ def _evaluate(args) -> int:
     try:
         for path in paths:
             agent = (QTableAgent.from_config(config) if path.endswith(".json")
-                     else DQNAgent.from_config(config, state_dim=env.state_size))
+                     else DQNAgent.from_config(config, state_dim=env.state_size, n_actions=env.n_actions))
             try:
                 agent.load(path)
             except ValueError as e:
@@ -356,7 +371,7 @@ def _baseline(args) -> int:
 
     env = TraciEnv(args.config, scenario=args.scenario)
     green_steps = max(1, round(args.green / env.decision_interval))  # decisions per green
-    agent = FixedTimeAgent(green_steps=green_steps)
+    agent = FixedTimeAgent(green_steps=green_steps, n_actions=env.n_actions)
     results = []
     try:
         for _ in range(args.episodes):
@@ -442,10 +457,30 @@ def _intake(args) -> int:
     return 0
 
 
+def _advise_day(args) -> int:
+    from traffic_drl import dayplan, intake, report
+
+    try:
+        built = intake.build_day(intake.load_spec(args.spec), os.path.join(args.out_dir, "scenarios"))
+    except (intake.SpecError, OSError) as e:
+        print(f"advise-day: {e}", file=sys.stderr)
+        return 2
+    config = built["config_yaml"] or "configs/dqn_v_dqfd.yaml"
+    advice = dayplan.advise_day(built, args.out_dir, config, episodes=args.episodes, tune_episodes=args.tune_episodes,
+                                workers=args.workers, min_green=args.min_green)
+    path = report.write_day_report(advice, os.path.join(args.out_dir, "report.html"))
+    print(advice["headline"])
+    for p in advice["periods"]:
+        print(f"- {p['label']}: without detectors {p['without_detectors']['choice']} ({p['without_detectors']['change_pct']:+.0f}%), "
+              f"with detectors {p['with_detectors']['choice']} ({p['with_detectors']['change_pct']:+.0f}%)")
+    print(f"wrote {args.out_dir}/day_advice.json and {path}")
+    return 0
+
+
 def _advise(args) -> int:
     from traffic_drl import advisor, intake
 
-    notes, scenario, context = [], args.scenario, None
+    notes, scenario, context, extra, config = [], args.scenario, None, {}, args.config
     if args.spec:
         try:
             built = intake.build_from_file(args.spec, os.path.join(args.out_dir, "scenario"))
@@ -453,12 +488,18 @@ def _advise(args) -> int:
             print(f"advise: {e}", file=sys.stderr)
             return 2
         scenario, notes, context = built["scenario_yaml"], built["advisories"], built["context"]
+        extra = {"fixed_plan": built["fixed_plan"], "plan_given": built["fixed_plan_given"], "layout": built["layout"]}
+        if built["config_yaml"]:
+            config = built["config_yaml"]
     dqn = {}
     for item in args.dqn:
         label, _, ckpt = item.partition("=") if "=" in item.split("@")[0] else ("dqn", "", item)
         dqn[label] = ckpt
-    advice = advisor.advise(scenario, args.out_dir, config=args.config, episodes=args.episodes,
-                            seed_base=args.seed_base, dqn=dqn, load_notes=notes, context=context)
+    if extra.get("layout", "pairs") != "pairs" and dqn:
+        print("note: learned agents are only available for the pairs layout so far; comparing the fixed plan and the rule only")
+        dqn = {}
+    advice = advisor.advise(scenario, args.out_dir, config=config, episodes=args.episodes,
+                            seed_base=args.seed_base, dqn=dqn, load_notes=notes, context=context, **extra)
     from traffic_drl import report
 
     report_path = report.write_report(advice, os.path.join(args.out_dir, "report.html"))
@@ -544,6 +585,8 @@ def main(argv=None) -> int:
         return _compare(args)
     elif args.command == "intake":
         return _intake(args)
+    elif args.command == "advise-day":
+        return _advise_day(args)
     elif args.command == "advise":
         return _advise(args)
     elif args.command == "report":

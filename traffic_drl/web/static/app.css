@@ -150,3 +150,40 @@ a.cta{display:inline-block;text-decoration:none}
 }
 @media (max-width:560px){.traincfg .row{grid-template-columns:1fr 1fr 40px}.traincfg .row label{grid-column:1/-1}.row.mix{grid-template-columns:120px 1fr 44px}.junction{min-height:360px}.num input{width:62px}.row{grid-template-columns:80px 1fr 46px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* signal layout and the junction's current plan */
+.greens { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.greens label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted, #5d6b78); }
+.greens input { width: 100%; padding: 6px 8px; border: 1px solid var(--line, #cfd6d2); border-radius: 6px; font: inherit; color: inherit; background: transparent; }
+#layoutcard h4 { margin: 12px 0 0; font-size: 13px; font-weight: 600; }
+#layoutcard .seg { margin-bottom: 8px; flex-wrap: wrap; }
+
+/* day plan */
+#goDay{margin-top:10px;width:100%}
+.daycard{margin:16px 0}
+.dayscroll{overflow-x:auto}
+.daytable{width:100%;border-collapse:collapse;margin:8px 0}
+.daytable th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:4px 6px}
+.daytable td{padding:4px 6px;vertical-align:middle;border-top:1px solid var(--soft)}
+.daytable th.n,.daytable td.n{text-align:right;white-space:nowrap}
+.daytable input{width:100%;min-width:64px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+.daytable td small{color:var(--muted)}
+.dayrow{display:flex;gap:12px;align-items:center}
+#daysettings{margin-bottom:0}
+.dayres .headline{font-weight:600;margin-bottom:10px}
+.linkbtn{display:inline-block;text-decoration:none;margin-top:12px}
+
+/* home */
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+.choice{display:flex;flex-direction:column;gap:8px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:var(--r);padding:22px;cursor:pointer;box-shadow:var(--shadow);transition:transform .08s,border-color .08s}
+.choice:hover{transform:translateY(-2px);border-color:var(--accent)}
+.choice b{font-size:21px}
+.choice span{color:var(--muted)}
+.choice em{font-style:normal;font-weight:650;color:var(--accent);margin-top:auto}
+.choice.main{border:2px solid var(--accent);background:var(--accent-soft)}
+.how{margin-top:8px}
+.how ol{margin:8px 0 12px;padding-left:22px}.how li{margin:6px 0}
+details.how summary{cursor:pointer;font-weight:600;color:var(--accent);margin:10px 0 6px}
+.num1{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;margin-right:8px}
+.daycard h4{margin:14px 0 6px;font-size:14px}
+@media(max-width:700px){.choices{grid-template-columns:1fr}}

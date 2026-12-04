@@ -47,8 +47,12 @@ def build_agent(kind: str, arg: str, config: dict, env):
     if kind == "fixed":
         from traffic_drl.baseline import FixedTimeAgent
 
-        green = float(arg) if arg else 40.0
-        return FixedTimeAgent(green_steps=max(1, round(green / env.decision_interval)))
+        # `fixed:40` is one green for every phase; `fixed:40/30/40/30` gives each phase its own (the junction's current plan)
+        greens = [float(x) for x in arg.split("/")] if arg else [40.0]
+        steps = [max(1, round(g / env.decision_interval)) for g in greens]
+        if len(steps) > 1 and len(steps) != env.n_actions:
+            raise ValueError(f"fixed plan has {len(steps)} greens but the junction has {env.n_actions} phases")
+        return FixedTimeAgent(green_steps=steps if len(steps) > 1 else steps[0], n_actions=env.n_actions)
     if kind == "actuated":
         from traffic_drl.baseline import DensityActuatedAgent
 
@@ -62,7 +66,7 @@ def build_agent(kind: str, arg: str, config: dict, env):
         return DensityActuatedAgent.from_config(config, **params).attach(env)
     from traffic_drl.agent import DQNAgent
 
-    agent = DQNAgent.from_config(config, state_dim=env.state_size)
+    agent = DQNAgent.from_config(config, state_dim=env.state_size, n_actions=env.n_actions)
     try:
         agent.load(arg)
     except (OSError, ValueError) as e:

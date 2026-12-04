@@ -1,0 +1,870 @@
+{
+ "summary": {
+  "days": 8,
+  "episodes": 20,
+  "periods": 32,
+  "choices_no_det": {
+   "current": 4,
+   "retimed": 28
+  },
+  "choices_with_det": {
+   "current": 1,
+   "retimed": 19,
+   "rule": 12
+  },
+  "fresh_no_det": {
+   "better": 28,
+   "tie": 0,
+   "small": 0,
+   "worse": 0,
+   "same": 4
+  },
+  "fresh_with_det": {
+   "better": 31,
+   "tie": 0,
+   "small": 0,
+   "worse": 0,
+   "same": 1
+  },
+  "gmean_fresh_no_det": -0.5038207727782169,
+  "gmean_fresh_with_det": -0.6066942687093797,
+  "mean_claimed_no_det": -53.268683762942246,
+  "mean_fresh_no_det_pct": -53.293378399182615,
+  "mean_claimed_with_det": -67.07700253754749,
+  "mean_fresh_with_det_pct": -67.11601628962218
+ },
+ "periods": [
+  {
+   "day": "day00",
+   "period": "Night",
+   "rates": {
+    "east": 71.0,
+    "north": 176.0,
+    "west": 59.0,
+    "south": 178.0
+   },
+   "load": 0.2688888888888889,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -59.88825060396472,
+    "with_det": -91.09702696595801
+   },
+   "fresh_mean": {
+    "current": 6.535357737104825,
+    "no_det": 2.624181919023849,
+    "with_det": 0.5604876223221519
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -59.84639212441389,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -91.42376523415153
+  },
+  {
+   "day": "day00",
+   "period": "Morning",
+   "rates": {
+    "east": 66.0,
+    "north": 195.0,
+    "west": 54.0,
+    "south": 189.0
+   },
+   "load": 0.28,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -68.32690667894146,
+    "with_det": -68.32690667894146
+   },
+   "fresh_mean": {
+    "current": 7.331447587354409,
+    "no_det": 2.3318635607321125,
+    "with_det": 2.3318635607321125
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -68.19368163042985,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -68.19368163042985
+  },
+  {
+   "day": "day00",
+   "period": "Midday",
+   "rates": {
+    "east": 61.0,
+    "north": 22.0,
+    "west": 69.0,
+    "south": 19.0
+   },
+   "load": 0.095,
+   "no_det": "current",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": 0.0,
+    "with_det": -94.53268729051385
+   },
+   "fresh_mean": {
+    "current": 2.5248197448696614,
+    "no_det": 2.5248197448696614,
+    "with_det": 0.1365054669993932
+   },
+   "fresh_no_det": "same",
+   "fresh_no_det_pct": 0.0,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -94.59345692789486
+  },
+  {
+   "day": "day00",
+   "period": "Evening",
+   "rates": {
+    "east": 96.0,
+    "north": 130.0,
+    "west": 99.0,
+    "south": 125.0
+   },
+   "load": 0.25,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -59.46596891090774,
+    "with_det": -92.31658371933084
+   },
+   "fresh_mean": {
+    "current": 6.254603438713255,
+    "no_det": 2.553882418191902,
+    "with_det": 0.486400806883404
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -59.167956158747195,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -92.2233150087055
+  },
+  {
+   "day": "day01",
+   "period": "Night",
+   "rates": {
+    "east": 156.0,
+    "north": 469.0,
+    "west": 143.0,
+    "south": 403.0
+   },
+   "load": 0.6505555555555556,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -71.06390394276934,
+    "with_det": -80.12942491624369
+   },
+   "fresh_mean": {
+    "current": 28.834054353854686,
+    "no_det": 8.288719512195122,
+    "with_det": 5.676078626304179
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -71.25371475521602,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -80.31467043570522
+  },
+  {
+   "day": "day01",
+   "period": "Morning",
+   "rates": {
+    "east": 43.0,
+    "north": 83.0,
+    "west": 37.0,
+    "south": 86.0
+   },
+   "load": 0.13833333333333334,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -61.70498419104212,
+    "with_det": -61.70498419104212
+   },
+   "fresh_mean": {
+    "current": 3.4954520244037717,
+    "no_det": 1.3428729894620077,
+    "with_det": 1.3428729894620077
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -61.582279485267286,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -61.582279485267286
+  },
+  {
+   "day": "day01",
+   "period": "Midday",
+   "rates": {
+    "east": 178.0,
+    "north": 318.0,
+    "west": 147.0,
+    "south": 262.0
+   },
+   "load": 0.5027777777777778,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -61.8804374871074,
+    "with_det": -61.8804374871074
+   },
+   "fresh_mean": {
+    "current": 13.049722684414863,
+    "no_det": 4.967942318358292,
+    "with_det": 4.967942318358292
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -61.93066750536049,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -61.93066750536049
+  },
+  {
+   "day": "day01",
+   "period": "Evening",
+   "rates": {
+    "east": 123.0,
+    "north": 95.0,
+    "west": 114.0,
+    "south": 98.0
+   },
+   "load": 0.2388888888888889,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -61.81959856550068,
+    "with_det": -61.81959856550068
+   },
+   "fresh_mean": {
+    "current": 5.869633943427621,
+    "no_det": 2.271547420965058,
+    "with_det": 2.271547420965058
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -61.30001559111591,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -61.30001559111591
+  },
+  {
+   "day": "day02",
+   "period": "Night",
+   "rates": {
+    "east": 119.0,
+    "north": 234.0,
+    "west": 129.0,
+    "south": 210.0
+   },
+   "load": 0.3844444444444444,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -65.75909325732145,
+    "with_det": -65.75909325732145
+   },
+   "fresh_mean": {
+    "current": 10.684525790349419,
+    "no_det": 3.653494176372712,
+    "with_det": 3.653494176372712
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -65.80574329585448,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -65.80574329585448
+  },
+  {
+   "day": "day02",
+   "period": "Morning",
+   "rates": {
+    "east": 193.0,
+    "north": 288.0,
+    "west": 210.0,
+    "south": 264.0
+   },
+   "load": 0.5305555555555556,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -62.0239598375963,
+    "with_det": -62.0239598375963
+   },
+   "fresh_mean": {
+    "current": 14.635607321131449,
+    "no_det": 5.5523017193566275,
+    "with_det": 5.5523017193566275
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -62.063058966196756,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -62.063058966196756
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "rates": {
+    "east": 471.0,
+    "north": 180.0,
+    "west": 520.0,
+    "south": 155.0
+   },
+   "load": 0.7366666666666667,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -78.57565402372711,
+    "with_det": -83.80493048693447
+   },
+   "fresh_mean": {
+    "current": 50.08718801996672,
+    "no_det": 11.100721821210438,
+    "with_det": 8.384343957430726
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -77.83720296538655,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -83.26050175927544
+  },
+  {
+   "day": "day02",
+   "period": "Evening",
+   "rates": {
+    "east": 82.0,
+    "north": 250.0,
+    "west": 91.0,
+    "south": 257.0
+   },
+   "load": 0.37777777777777777,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -62.62066520599535,
+    "with_det": -62.62066520599535
+   },
+   "fresh_mean": {
+    "current": 9.538241819190239,
+    "no_det": 3.5704381586245146,
+    "with_det": 3.5704381586245146
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -62.567124777219874,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -62.567124777219874
+  },
+  {
+   "day": "day03",
+   "period": "Night",
+   "rates": {
+    "east": 220.0,
+    "north": 424.0,
+    "west": 229.0,
+    "south": 438.0
+   },
+   "load": 0.7283333333333334,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -56.53850007268268,
+    "with_det": -66.37015827851243
+   },
+   "fresh_mean": {
+    "current": 25.048003327787022,
+    "no_det": 10.76211197339246,
+    "with_det": 8.355951491271028
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -57.034052444996675,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -66.64024919702344
+  },
+  {
+   "day": "day03",
+   "period": "Morning",
+   "rates": {
+    "east": 209.0,
+    "north": 235.0,
+    "west": 207.0,
+    "south": 251.0
+   },
+   "load": 0.5011111111111111,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -57.8727958369227,
+    "with_det": -57.8727958369227
+   },
+   "fresh_mean": {
+    "current": 12.61769273433167,
+    "no_det": 5.261231281198003,
+    "with_det": 5.261231281198003
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -58.302746849409,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -58.302746849409
+  },
+  {
+   "day": "day03",
+   "period": "Midday",
+   "rates": {
+    "east": 45.0,
+    "north": 57.0,
+    "west": 54.0,
+    "south": 65.0
+   },
+   "load": 0.12277777777777778,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -69.55399986853351,
+    "with_det": -69.55399986853351
+   },
+   "fresh_mean": {
+    "current": 3.3795341098169716,
+    "no_det": 1.036051026067665,
+    "with_det": 1.036051026067665
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -69.34337715195379,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -69.34337715195379
+  },
+  {
+   "day": "day03",
+   "period": "Evening",
+   "rates": {
+    "east": 90.0,
+    "north": 158.0,
+    "west": 73.0,
+    "south": 156.0
+   },
+   "load": 0.265,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -64.15202738240697,
+    "with_det": -64.15202738240697
+   },
+   "fresh_mean": {
+    "current": 6.86267332224071,
+    "no_det": 2.4737104825291185,
+    "with_det": 2.4737104825291185
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -63.9541274023308,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -63.9541274023308
+  },
+  {
+   "day": "day04",
+   "period": "Night",
+   "rates": {
+    "east": 106.0,
+    "north": 40.0,
+    "west": 117.0,
+    "south": 34.0
+   },
+   "load": 0.165,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -62.2705077083822,
+    "with_det": -62.2705077083822
+   },
+   "fresh_mean": {
+    "current": 3.9168053244592342,
+    "no_det": 1.4655296727676095,
+    "with_det": 1.4655296727676095
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -62.58354573775135,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -62.58354573775135
+  },
+  {
+   "day": "day04",
+   "period": "Morning",
+   "rates": {
+    "east": 81.0,
+    "north": 141.0,
+    "west": 68.0,
+    "south": 139.0
+   },
+   "load": 0.23833333333333334,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -65.90748046994602,
+    "with_det": -65.90748046994602
+   },
+   "fresh_mean": {
+    "current": 6.3401552967276755,
+    "no_det": 2.1691070438158624,
+    "with_det": 2.1691070438158624
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -65.78779316438201,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -65.78779316438201
+  },
+  {
+   "day": "day04",
+   "period": "Midday",
+   "rates": {
+    "east": 255.0,
+    "north": 277.0,
+    "west": 292.0,
+    "south": 253.0
+   },
+   "load": 0.5983333333333334,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -46.10173285195878,
+    "with_det": -66.80172386907611
+   },
+   "fresh_mean": {
+    "current": 15.574292845257904,
+    "no_det": 8.432344789356986,
+    "with_det": 5.111835486877013
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -45.85728627849395,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -67.17773617289163
+  },
+  {
+   "day": "day04",
+   "period": "Evening",
+   "rates": {
+    "east": 120.0,
+    "north": 217.0,
+    "west": 141.0,
+    "south": 187.0
+   },
+   "load": 0.36944444444444446,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -61.03184181074913,
+    "with_det": -61.03184181074913
+   },
+   "fresh_mean": {
+    "current": 9.490377149195785,
+    "no_det": 3.6914309484193013,
+    "with_det": 3.6914309484193013
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -61.1034325571338,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -61.1034325571338
+  },
+  {
+   "day": "day05",
+   "period": "Night",
+   "rates": {
+    "east": 109.0,
+    "north": 51.0,
+    "west": 109.0,
+    "south": 52.0
+   },
+   "load": 0.17833333333333334,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -64.34646752924455,
+    "with_det": -64.34646752924455
+   },
+   "fresh_mean": {
+    "current": 4.905546311702718,
+    "no_det": 1.7512201885745982,
+    "with_det": 1.7512201885745982
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -64.30121993962486,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -64.30121993962486
+  },
+  {
+   "day": "day05",
+   "period": "Morning",
+   "rates": {
+    "east": 148.0,
+    "north": 45.0,
+    "west": 140.0,
+    "south": 46.0
+   },
+   "load": 0.21055555555555555,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -66.90869685849347,
+    "with_det": -66.90869685849347
+   },
+   "fresh_mean": {
+    "current": 5.317997781475318,
+    "no_det": 1.7595673876871882,
+    "with_det": 1.7595673876871882
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -66.912972513519,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -66.912972513519
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "rates": {
+    "east": 359.0,
+    "north": 459.0,
+    "west": 376.0,
+    "south": 491.0
+   },
+   "load": 0.9361111111111111,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -31.024422955250493,
+    "with_det": -45.07601610036051
+   },
+   "fresh_mean": {
+    "current": 51.10906821963395,
+    "no_det": 35.68854051054384,
+    "with_det": 27.653325040328184
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -30.171803647099544,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -45.89350578356867
+  },
+  {
+   "day": "day05",
+   "period": "Evening",
+   "rates": {
+    "east": 50.0,
+    "north": 54.0,
+    "west": 58.0,
+    "south": 61.0
+   },
+   "load": 0.1238888888888889,
+   "no_det": "current",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": 0.0,
+    "with_det": -94.52829525424566
+   },
+   "fresh_mean": {
+    "current": 3.0783139212423736,
+    "no_det": 3.0783139212423736,
+    "with_det": 0.16850473868925608
+   },
+   "fresh_no_det": "same",
+   "fresh_no_det_pct": 0.0,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -94.52607034238895
+  },
+  {
+   "day": "day06",
+   "period": "Night",
+   "rates": {
+    "east": 207.0,
+    "north": 120.0,
+    "west": 218.0,
+    "south": 99.0
+   },
+   "load": 0.35777777777777775,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -59.41317998504478,
+    "with_det": -59.41317998504478
+   },
+   "fresh_mean": {
+    "current": 8.862590127565168,
+    "no_det": 3.5786466999445365,
+    "with_det": 3.5786466999445365
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -59.620758170752694,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -59.620758170752694
+  },
+  {
+   "day": "day06",
+   "period": "Morning",
+   "rates": {
+    "east": 60.0,
+    "north": 27.0,
+    "west": 56.0,
+    "south": 22.0
+   },
+   "load": 0.09166666666666666,
+   "no_det": "current",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": 0.0,
+    "with_det": -94.73101653338158
+   },
+   "fresh_mean": {
+    "current": 2.483832501386578,
+    "no_det": 2.483832501386578,
+    "with_det": 0.1290956445764715
+   },
+   "fresh_no_det": "same",
+   "fresh_no_det_pct": 0.0,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -94.80256239080514
+  },
+  {
+   "day": "day06",
+   "period": "Midday",
+   "rates": {
+    "east": 30.0,
+    "north": 12.0,
+    "west": 28.0,
+    "south": 10.0
+   },
+   "load": 0.044444444444444446,
+   "no_det": "current",
+   "with_det": "current",
+   "claimed": {
+    "no_det": 0.0,
+    "with_det": 0.0
+   },
+   "fresh_mean": {
+    "current": 1.0849417637271215,
+    "no_det": 1.0849417637271215,
+    "with_det": 1.0849417637271215
+   },
+   "fresh_no_det": "same",
+   "fresh_no_det_pct": 0.0,
+   "fresh_with_det": "same",
+   "fresh_with_det_pct": 0.0
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "rates": {
+    "east": 423.0,
+    "north": 309.0,
+    "west": 381.0,
+    "south": 290.0
+   },
+   "load": 0.7794444444444445,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -29.5325060444995,
+    "with_det": -52.32412317829705
+   },
+   "fresh_mean": {
+    "current": 23.50951192457016,
+    "no_det": 16.08364797334814,
+    "with_det": 11.135742836956249
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -31.586635975462908,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -52.633032652123624
+  },
+  {
+   "day": "day07",
+   "period": "Night",
+   "rates": {
+    "east": 75.0,
+    "north": 194.0,
+    "west": 90.0,
+    "south": 191.0
+   },
+   "load": 0.3055555555555556,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -64.1338565055873,
+    "with_det": -64.1338565055873
+   },
+   "fresh_mean": {
+    "current": 7.444148641153632,
+    "no_det": 2.6689683860232942,
+    "with_det": 2.6689683860232942
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -64.14676123917805,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -64.14676123917805
+  },
+  {
+   "day": "day07",
+   "period": "Morning",
+   "rates": {
+    "east": 248.0,
+    "north": 89.0,
+    "west": 232.0,
+    "south": 81.0
+   },
+   "load": 0.3611111111111111,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -64.88381098741604,
+    "with_det": -64.88381098741604
+   },
+   "fresh_mean": {
+    "current": 9.109234608985025,
+    "no_det": 3.1789240155296725,
+    "with_det": 3.1789240155296725
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -65.10218309237425,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -65.10218309237425
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "rates": {
+    "east": 403.0,
+    "north": 166.0,
+    "west": 476.0,
+    "south": 168.0
+   },
+   "load": 0.6738888888888889,
+   "no_det": "retimed",
+   "with_det": "rule",
+   "claimed": {
+    "no_det": -66.09614921159631,
+    "with_det": -78.44130281187009
+   },
+   "fresh_mean": {
+    "current": 28.98521907931226,
+    "no_det": 9.722209883398111,
+    "with_det": 6.362651707040995
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -66.45804243605947,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -78.0486333754081
+  },
+  {
+   "day": "day07",
+   "period": "Evening",
+   "rates": {
+    "east": 96.0,
+    "north": 65.0,
+    "west": 97.0,
+    "south": 78.0
+   },
+   "load": 0.18666666666666668,
+   "no_det": "retimed",
+   "with_det": "retimed",
+   "claimed": {
+    "no_det": -61.700481630563765,
+    "with_det": -61.700481630563765
+   },
+   "fresh_mean": {
+    "current": 4.768635607321132,
+    "no_det": 1.832418191902385,
+    "with_det": 1.832418191902385
+   },
+   "fresh_no_det": "better",
+   "fresh_no_det_pct": -61.573532918113244,
+   "fresh_with_det": "better",
+   "fresh_with_det_pct": -61.573532918113244
+  }
+ ]
+}

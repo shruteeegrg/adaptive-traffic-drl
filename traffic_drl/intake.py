@@ -14,20 +14,25 @@ configs/scenarios/*.yaml, so the result drops straight into `traffic-drl compare
       north: 900
       west: 600
       south: 900
+    phases: one_road_at_a_time      # how the signal runs: pairs (north+south, then east+west) | one_road_at_a_time
+    current_plan:                   # optional: the junction's present timing, the baseline to beat
+      green_seconds: 40             # one number for every road, or {east: 40, north: 35, west: 40, south: 35}
     # ...or demand as time periods (a rush hour that builds, a tidal swing):
     # demand:
     #   - {minutes: 15, east: 300, north: 1100, west: 300, south: 1100}
     #   - {minutes: 15, east: 1100, north: 300, west: 1100, south: 300}
 
-Scope (stated, not hidden): the junction itself is the project's single four-way, one-lane-per-road,
-two-phase layout; intake describes the demand on it. Other junction geometries need a new network file
-and a phase table (see traci_env.GREEN_PHASES).
+Scope (stated, not hidden): the junction itself is the project's single four-way, one-lane-per-road layout;
+intake describes the demand on it and how its signal runs (see traffic_drl.layouts). Other junction
+geometries need a new network file.
 """
 
 import os
 from pathlib import Path
 
 import yaml
+
+from traffic_drl import layouts
 
 APPROACHES = ("east", "north", "west", "south")
 # approach (incoming road) -> the straight-through route that starts there, and its turning routes.
@@ -138,19 +143,54 @@ def check_name(name) -> str:
     return name
 
 
-def demand_summary(periods: list) -> dict:
+def _layout(spec: dict) -> str:
+    layout = spec.get("phases", layouts.DEFAULT_LAYOUT)
+    if layout not in layouts.LAYOUTS:
+        raise SpecError(f"phases must be one of {sorted(layouts.LAYOUTS)}, got {layout!r}")
+    return layout
+
+
+def _current_plan(spec: dict, layout: str):
+    """The junction's present green per phase in seconds (a list in phase order), or None when not given.
+    `green_seconds` is one number for all roads or a mapping road -> seconds; with the pairs layout a pair
+    takes the value of its first road (north for north+south, east for east+west)."""
+    plan = spec.get("current_plan")
+    if plan is None:
+        return None
+    if not isinstance(plan, dict) or set(plan) - {"green_seconds"} or "green_seconds" not in plan:
+        raise SpecError("current_plan must be {green_seconds: ...}")
+    g = plan["green_seconds"]
+    if isinstance(g, (int, float)) and not isinstance(g, bool):
+        g = {a: g for a in APPROACHES}
+    if not isinstance(g, dict) or set(g) - set(APPROACHES):
+        raise SpecError(f"current_plan green_seconds must be a number or a mapping over {list(APPROACHES)}")
+    out = []
+    for phase in layouts.LAYOUTS[layout]:
+        value = g.get(phase[0])
+        if value is None:
+            raise SpecError(f"current_plan green_seconds is missing {phase[0]}")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 5 <= value <= 180:
+            raise SpecError(f"current_plan green for {phase[0]} must be between 5 and 180 seconds")
+        out.append(float(value))
+    return out
+
+
+def demand_summary(periods: list, layout: str = layouts.DEFAULT_LAYOUT) -> dict:
     """Planning numbers a client can sanity-check: total vehicles, and how loaded the junction is.
 
-    `load` is the critical flow ratio, the heavier road of each axis over the saturation flow, summed
-    across the two axes (each needs its share of the green). Below about 0.85 a good signal plan copes;
+    `load` is the critical flow ratio: the heavier road of each axis over the saturation flow, summed
+    across the two axes with the pairs layout, or all four roads summed when each road has its own green
+    (each needs its share of the green). Below about 0.85 a good signal plan copes;
     from 0.9 the junction is close to capacity; above 1 it cannot clear the demand whatever the controller does."""
     hours = sum(m for m, _ in periods) / 60.0
     total = sum(sum(r.values()) * m / 60.0 for m, r in periods)
     worst = 0.0
     for _, r in periods:
-        ns = max(r["north"], r["south"]) / SATURATION_FLOW
-        ew = max(r["east"], r["west"]) / SATURATION_FLOW
-        worst = max(worst, ns + ew)
+        if layout == "pairs":
+            load = (max(r["north"], r["south"]) + max(r["east"], r["west"])) / SATURATION_FLOW
+        else:
+            load = sum(r[a] for a in APPROACHES) / SATURATION_FLOW
+        worst = max(worst, load)
     return {"minutes": hours * 60.0, "vehicles": total, "peak_load": worst}
 
 
@@ -176,7 +216,9 @@ def preview(spec: dict) -> dict:
     a client edits the numbers). Raises SpecError exactly as build_scenario does."""
     periods = _periods({"name": "preview", **spec})
     _mix(spec), _turns(spec)
-    summary = demand_summary(periods)
+    layout = _layout(spec)
+    _current_plan(spec, layout)
+    summary = demand_summary(periods, layout)
     return {"summary": summary, "advisories": advisories(summary, periods)}
 
 
@@ -184,10 +226,12 @@ def build_scenario(spec: dict, out_dir: str) -> dict:
     """Validate `spec`, write <name>.rou.xml and <name>.yaml into `out_dir`, return a summary:
     {"name", "scenario_yaml", "route_file", "summary", "advisories"}."""
     name = check_name(spec.get("name"))
-    unknown = set(spec) - {"name", "description", "duration_minutes", "vehicle_mix", "turns", "demand"}
+    unknown = set(spec) - {"name", "description", "duration_minutes", "vehicle_mix", "turns", "demand", "phases", "current_plan"}
     if unknown:
         raise SpecError(f"unknown top-level keys {sorted(unknown)}")
     periods, mix, (left, right) = _periods(spec), _mix(spec), _turns(spec)
+    layout = _layout(spec)
+    fixed_plan = _current_plan(spec, layout)
 
     if len(mix) == 1:
         (vtype,) = mix
@@ -225,7 +269,7 @@ def build_scenario(spec: dict, out_dir: str) -> dict:
            'xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">\n'
            + types + "\n" + "\n".join(routes) + "\n" + "\n".join(flows) + "\n</routes>\n")
 
-    summary = demand_summary(periods)
+    summary = demand_summary(periods, layout)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     route_path, yaml_path = out / f"{name}.rou.xml", out / f"{name}.yaml"
@@ -234,12 +278,83 @@ def build_scenario(spec: dict, out_dir: str) -> dict:
         f"{summary['vehicles']:.0f} vehicles over {summary['minutes']:.0f} minutes (generated by traffic-drl intake)")
     yaml_path.write_text(yaml.safe_dump({"name": name, "description": description, "route_file": route_path.name},
                                         sort_keys=False))
+    config_path = None
+    plan = layouts.phase_plan(layout)
+    if plan:        # a layout other than the original needs its own environment config
+        base = Path(__file__).resolve().parent.parent / "configs" / "dqn_v_dqfd.yaml"
+        config_path = out / f"{name}.junction.yaml"
+        config_path.write_text(yaml.safe_dump({"extends": os.path.relpath(base, out.resolve()), "phase_plan": plan},
+                                              sort_keys=False))
+    greens = fixed_plan or [40.0] * len(layouts.LAYOUTS[layout])
     return {"name": name, "scenario_yaml": str(yaml_path), "route_file": str(route_path),
             "summary": summary, "advisories": advisories(summary, periods),
-            "context": {"name": name, "description": description, "periods": [{"minutes": m, **r} for m, r in periods],
+            "layout": layout, "config_yaml": str(config_path) if config_path else None,
+            "fixed_plan": greens, "fixed_plan_given": fixed_plan is not None,
+            "context": {"name": name, "layout": layout, "current_plan_green_seconds": fixed_plan, "description": description, "periods": [{"minutes": m, **r} for m, r in periods],
                         "vehicle_mix": mix, "turns": {"left": left, "right": right}, "summary": summary}}
 
 
 def build_from_file(spec_path: str, out_dir: str = None) -> dict:
     spec = load_spec(spec_path)
     return build_scenario(spec, out_dir or os.path.join("projects", str(spec.get("name", "junction"))))
+
+
+MAX_PERIODS = 8
+
+
+def _hours(text) -> float:
+    """Length in hours of a period written like "07:00-10:00" (wraps past midnight); None when it cannot be read."""
+    try:
+        start, end = str(text).split("-")
+        (h1, m1), (h2, m2) = (int(x) for x in start.strip().split(":")), (int(x) for x in end.strip().split(":"))
+        span = (h2 * 60 + m2) - (h1 * 60 + m1)
+        return (span % (24 * 60) or 24 * 60) / 60.0
+    except (ValueError, TypeError):
+        return None
+
+
+def build_day(spec: dict, out_dir: str) -> dict:
+    """A day described as time periods (night, morning peak, ...), each with its own counts per road, built as one
+    30-minute scenario per period so the advisor can recommend a timing for each.
+
+        name: kt_day
+        vehicle_mix: mixed
+        phases: one_road_at_a_time
+        current_plan: {green_seconds: 40}
+        day:
+          - {label: Night, hours: "22:00-06:00", demand: {east: 60, north: 80, west: 60, south: 80}}
+          - {label: Morning peak, hours: "07:00-10:00", demand: {east: 300, north: 400, west: 300, south: 400}}
+
+    `hours` is optional; it weights the periods in the day-level summary (equal weights without it).
+    Returns {"name", "layout", "config_yaml", "fixed_plan", "fixed_plan_given", "periods": [...], "context"}; every
+    period has its own scenario_yaml, rates, summary and advisories."""
+    name = check_name(spec.get("name"))
+    unknown = set(spec) - {"name", "description", "vehicle_mix", "turns", "day", "phases", "current_plan"}
+    if unknown:
+        raise SpecError(f"unknown top-level keys {sorted(unknown)}")
+    day = spec.get("day")
+    if not isinstance(day, list) or not 2 <= len(day) <= MAX_PERIODS:
+        raise SpecError(f"`day` must list between 2 and {MAX_PERIODS} periods")
+    periods, config_yaml, fixed_plan, fixed_given, layout = [], None, None, False, layouts.DEFAULT_LAYOUT
+    for i, entry in enumerate(day):
+        if not isinstance(entry, dict) or "demand" not in entry or set(entry) - {"label", "hours", "demand"}:
+            raise SpecError(f"day period {i + 1} must be {{label, hours, demand}}")
+        sub = {"name": f"{name}_p{i + 1}", "demand": entry["demand"], "duration_minutes": 30}
+        for key in ("vehicle_mix", "turns", "phases", "current_plan"):
+            if key in spec:
+                sub[key] = spec[key]
+        built = build_scenario(sub, Path(out_dir) / f"p{i + 1}")
+        layout, config_yaml, fixed_plan, fixed_given = built["layout"], built["config_yaml"], built["fixed_plan"], built["fixed_plan_given"]
+        hours = _hours(entry.get("hours")) if entry.get("hours") else None
+        periods.append({"label": str(entry.get("label") or f"Period {i + 1}"), "hours": entry.get("hours"),
+                        "weight_hours": hours, "scenario_yaml": built["scenario_yaml"],
+                        "rates": {a: float(entry["demand"][a]) for a in APPROACHES},
+                        "summary": built["summary"], "advisories": built["advisories"]})
+    if any(p["weight_hours"] is None for p in periods):
+        for p in periods:
+            p["weight_hours"] = None
+    return {"name": name, "layout": layout, "config_yaml": config_yaml, "fixed_plan": fixed_plan,
+            "fixed_plan_given": fixed_given, "periods": periods,
+            "context": {"name": name, "layout": layout, "current_plan_green_seconds": fixed_plan if fixed_given else None,
+                        "vehicle_mix": _mix(spec), "turns": dict(zip(("left", "right"), _turns(spec)))}}
+

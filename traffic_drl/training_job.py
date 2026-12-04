@@ -135,7 +135,7 @@ def run_job(scenario_yaml: str, out_dir: str, config_path: str = DEFAULT_CONFIG,
         for si, seed in enumerate(seeds):
             cfg = copy.deepcopy(config)
             cfg.setdefault("dqn", {})["seed"] = int(seed)
-            agent = DQNAgent.from_config(cfg, state_dim=env.state_size)
+            agent = DQNAgent.from_config(cfg, state_dim=env.state_size, n_actions=env.n_actions)
             status.update(seed_index=si, stage="learning from the density rule's demonstrations", episode=0, rewards=[],
                           message=f"seed {seed} ({si + 1} of {len(seeds)})")
             if cancelled():
