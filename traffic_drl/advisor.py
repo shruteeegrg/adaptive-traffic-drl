@@ -15,24 +15,32 @@ Every recommendation carries the evidence behind it, the settings to apply and t
 import json
 import os
 
-from traffic_drl import compare, stats
+from traffic_drl import compare, layouts, stats
 
 FIXED_LABEL, RULE_LABEL, DQN_LABEL = "fixed", "rule", "dqn"
 DEFAULT_CONFIG = "configs/dqn_v_dqfd.yaml"
 DEFAULT_FIXED_GREEN = 40
-DEFAULT_RULE = {"min": 5, "max": 40, "ratio": 1.5, "gap": 1}   # tuned on mixed client-style traffic (results/tuning/rule_mixed)
+DEFAULT_RULE = layouts.DEFAULT_RULES[layouts.DEFAULT_LAYOUT]   # tuned on mixed client-style traffic (results/tuning/rule_mixed)
 MIN_EPISODES_FOR_CONFIDENCE = 30
 FIRM_EPISODES = 100
-LIMITS = [
-    "Results are from simulation of a single four-way junction with one lane per road and two signal phases.",
-    "The density rule's settings were tuned on cars-only traffic; mixed traffic (motorcycles, buses) may favour "
-    "different settings.",
-    "A simulation compares controllers on the same assumed traffic. Check the result against real counts after rollout.",
-]
+def limits(layout: str = layouts.DEFAULT_LAYOUT) -> list:
+    phases = {"pairs": "two signal phases (north+south, then east+west)",
+              "one_road_at_a_time": "four signal phases (one road at a time)"}[layout]
+    return [
+        f"Results are from simulation of a single four-way junction with one lane per road and {phases}. "
+        "Pedestrians and crossings are not modelled.",
+        "The density rule's settings were tuned on simulated traffic; a real junction may favour different settings, "
+        "and the rule is a reference design to adapt to the controller you have, not a drop-in setting.",
+        "A simulation compares controllers on the same assumed traffic. Check the result against real counts after rollout.",
+    ]
 
 
-def rule_spec(params: dict = None) -> str:
-    p = {**DEFAULT_RULE, **(params or {})}
+LIMITS = limits()
+ALL_LIMITS = {text for layout in layouts.LAYOUTS for text in limits(layout)}
+
+
+def rule_spec(params: dict = None, layout: str = layouts.DEFAULT_LAYOUT) -> str:
+    p = {**layouts.DEFAULT_RULES[layout], **(params or {})}
     return "actuated:" + ",".join(f"{k}={p[k]}" for k in ("min", "max", "ratio", "gap"))
 
 
@@ -43,7 +51,8 @@ def _better(candidate_vals, ref_vals, threshold=0.05, min_abs=compare.MIN_ABS[co
     return {"verdict": v, "p": t["p"]}
 
 
-def recommend(summary: list, episode_rows: list, load_notes=None, metric: str = compare.PRIMARY) -> dict:
+def recommend(summary: list, episode_rows: list, load_notes=None, metric: str = compare.PRIMARY,
+              limit_texts=None) -> dict:
     """Pure decision logic over a comparison's summary rows and per-episode rows (one scenario).
     Returns the Advice dict (without the settings/files that `advise` adds)."""
     rows = {r["controller"]: r for r in summary}
@@ -93,7 +102,7 @@ def recommend(summary: list, episode_rows: list, load_notes=None, metric: str = 
                          "wait_per_vehicle_s": r.get("avg_wait_per_vehicle"), "vehicles_per_hour": r.get("throughput_per_hour"),
                          "switches": r.get("switches")})
     return {"recommended": choice, "change_vs_fixed_pct": change, "confidence": confidence, "reasons": reasons,
-            "evidence": evidence, "caveats": list(load_notes or []) + LIMITS, "episodes": n}
+            "evidence": evidence, "caveats": list(load_notes or []) + list(limit_texts or LIMITS), "episodes": n}
 
 
 def headline(advice: dict) -> str:
@@ -111,7 +120,10 @@ def settings_for(choice: str, controllers: list) -> dict:
         if label != choice:
             continue
         if kind == "fixed":
-            return {"controller": "fixed timer", "green_seconds_per_direction": float(arg or DEFAULT_FIXED_GREEN)}
+            greens = [float(x) for x in (arg or str(DEFAULT_FIXED_GREEN)).split("/")]
+            if len(greens) == 1:
+                return {"controller": "fixed timer", "green_seconds_per_direction": greens[0]}
+            return {"controller": "fixed timer", "green_seconds_per_phase": greens}
         if kind == "actuated":
             p = dict(item.split("=") for item in arg.split(",") if item)
             return {"controller": "density-responsive rule",
@@ -126,13 +138,19 @@ def settings_for(choice: str, controllers: list) -> dict:
     raise ValueError(f"no controller labelled {choice}")
 
 
+def _fixed_arg(fixed_green, fixed_plan) -> str:
+    greens = list(fixed_plan) if fixed_plan else [fixed_green]
+    return "/".join(f"{g:g}" for g in greens)
+
+
 def advise(scenario_yaml: str, out_dir: str, config: str = DEFAULT_CONFIG, episodes: int = 100, seed_base: int = 30000,
            dqn: dict = None, rule_params: dict = None, fixed_green: float = DEFAULT_FIXED_GREEN, load_notes=None,
-           env_factory=None, log=print, context: dict = None) -> dict:
+           env_factory=None, log=print, context: dict = None, fixed_plan: list = None, plan_given: bool = False,
+           layout: str = layouts.DEFAULT_LAYOUT) -> dict:
     """Run the candidates on `scenario_yaml` and return the Advice dict (also written to out_dir/advice.json).
     `dqn` maps a label to a checkpoint ('path' or 'path@config'): only agents trained for this junction's
     demand belong here; a model trained on other traffic is not a fair candidate."""
-    controllers = [f"{FIXED_LABEL}=fixed:{fixed_green:g}", f"{RULE_LABEL}={rule_spec(rule_params)}"]
+    controllers = [f"{FIXED_LABEL}=fixed:{_fixed_arg(fixed_green, fixed_plan)}", f"{RULE_LABEL}={rule_spec(rule_params, layout)}"]
     for label, ckpt in (dqn or {}).items():
         if not label.startswith(DQN_LABEL):
             raise ValueError(f"learned-controller labels must start with '{DQN_LABEL}', got '{label}'")
@@ -141,12 +159,15 @@ def advise(scenario_yaml: str, out_dir: str, config: str = DEFAULT_CONFIG, episo
     summary, table = compare.run_comparison(config, [scenario_yaml], controllers, episodes=episodes, seed_base=seed_base,
                                             out_dir=out_dir, reference=FIXED_LABEL, env_factory=env_factory, log=log,
                                             episode_rows_out=episode_rows)
-    advice = recommend(summary, episode_rows, load_notes)
+    advice = recommend(summary, episode_rows, load_notes, limit_texts=limits(layout))
     advice["headline"] = headline(advice)
     advice["settings"] = settings_for(advice["recommended"], controllers)
     advice["scenario"] = os.path.splitext(os.path.basename(scenario_yaml))[0]
     advice["table_markdown"] = table
     advice["seed_base"] = seed_base
+    greens = list(fixed_plan) if fixed_plan else [float(fixed_green)] * len(layouts.LAYOUTS[layout])
+    advice["baseline"] = {"layout": layout, "given_by_client": plan_given, "green_seconds": greens,
+                          "phases": layouts.LAYOUTS[layout], **layouts.cycle_summary(greens)}
     advice["context"] = context or {}        # what was assumed about the traffic, for the report
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "advice.json"), "w") as f:

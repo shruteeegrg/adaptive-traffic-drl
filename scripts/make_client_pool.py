@@ -21,11 +21,13 @@ COUNTS = {"train": 30, "select": 8, "test": 12}
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out-dir", default="configs/scenarios/client_pool")
+    ap.add_argument("--layout", default="pairs", help="signal layout of the pool: pairs or one_road_at_a_time")
     args = ap.parse_args()
     for split in ("train", "select", "test"):
         specs = pool.draw_specs(COUNTS[split], SEEDS[split], split)
         if split == "test":
             specs += pool.preset_specs()
+        specs = pool.for_layout(specs, args.layout)
         paths = pool.write_pool(os.path.join(args.out_dir, split), specs)
         print(f"{split}: {len(paths)} scenarios in {os.path.join(args.out_dir, split)}")
 

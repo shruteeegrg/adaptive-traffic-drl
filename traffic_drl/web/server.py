@@ -6,6 +6,8 @@
   POST /api/compare            start the three controllers live on a scenario;   GET /api/compare/{id}?since=..  poll events
   POST /api/evaluate           statistical evaluation + recommendation + report;  GET /api/evaluate/{id}  poll / result
   GET  /api/evaluate/{id}/report.html
+  POST /api/day                recommend a timing for each period of the day;     GET /api/day/{id}  poll / result
+  GET  /api/day/{id}/report.html
   POST /api/train              start a training job;  GET /api/train/{id};  POST /api/train/{id}/cancel
 
 The front end (static/) talks only to this API. Bound to localhost by default: this is a single-user local tool,
@@ -28,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from traffic_drl import demo_core as core
-from traffic_drl import intake
+from traffic_drl import intake, layouts
 from traffic_drl import training_job as tj
 
 STATIC = Path(__file__).with_name("static")
@@ -42,6 +44,8 @@ class Traffic(BaseModel):
     swap: bool = False
     mix_pct: dict = Field(default_factory=dict)         # {"motorcycle": %, "car": %, "bus": %, "goods": %}
     turns_pct: dict = Field(default_factory=dict)       # {"left": %, "right": %}
+    phases: str = "pairs"                               # how the signal runs: "pairs" | "one_road_at_a_time"
+    current_green: dict = Field(default_factory=dict)   # the junction's present green seconds per road
 
 
 class CompareIn(BaseModel):
@@ -54,6 +58,21 @@ class CompareIn(BaseModel):
 class EvaluateIn(BaseModel):
     scenario_id: str
     agent_id: str = "generalist"
+    episodes: int = 30
+
+
+class DayPeriod(BaseModel):
+    label: str = ""
+    hours: str = ""
+    rates: dict = Field(default_factory=dict)
+
+
+class DayIn(BaseModel):
+    periods: list[DayPeriod]
+    phases: str = "pairs"
+    current_green: dict = Field(default_factory=dict)
+    mix_pct: dict = Field(default_factory=dict)
+    turns_pct: dict = Field(default_factory=dict)
     episodes: int = 30
 
 
@@ -71,7 +90,8 @@ def _safe(identifier: str) -> str:
 
 def _spec(t: Traffic, name: str = "my_junction") -> dict:
     rates = {a: float(t.rates.get(a, 0) or 0) for a in intake.APPROACHES}
-    return core.custom_spec(name, rates, t.minutes, t.swap, t.mix_pct, t.turns_pct)
+    return core.custom_spec(name, rates, t.minutes, t.swap, t.mix_pct, t.turns_pct, t.phases,
+                            {a: t.current_green[a] for a in intake.APPROACHES if a in t.current_green} or None)
 
 
 def create_app() -> FastAPI:
@@ -111,7 +131,15 @@ def create_app() -> FastAPI:
             return JSONResponse({"error": str(e)}, status_code=422)
         (d / "spec.yaml").write_text(yaml.safe_dump(spec, sort_keys=False))
         (d / "context.json").write_text(json.dumps(built["context"]))
-        return {"id": sid, "summary": built["summary"], "advisories": built["advisories"]}
+        junction = {"layout": built["layout"], "config_yaml": built["config_yaml"], "fixed_plan": built["fixed_plan"],
+                    "fixed_plan_given": built["fixed_plan_given"]}
+        (d / "junction.json").write_text(json.dumps(junction))
+        return {"id": sid, "summary": built["summary"], "advisories": built["advisories"], "layout": built["layout"],
+                "baseline": {"green_seconds": built["fixed_plan"], **layouts.cycle_summary(built["fixed_plan"])}}
+
+    def junction_of(d: Path) -> dict:
+        p = d / "junction.json"
+        return json.loads(p.read_text()) if p.exists() else {"layout": "pairs", "config_yaml": None, "fixed_plan": None}
 
     def scenario_dir(sid: str) -> Path:
         d = tj.workspace() / "web" / "scenarios" / _safe(sid)
@@ -165,17 +193,21 @@ def create_app() -> FastAPI:
     @app.post("/api/compare")
     def compare_start(c: CompareIn):
         d = scenario_dir(c.scenario_id)
-        checkpoint = agent_path(c.agent_id)
+        junction = junction_of(d)
+        pairs = junction["layout"] == "pairs"
+        checkpoint = agent_path(c.agent_id) if pairs else ""      # no learned agent yet for the other layouts
+        plan = "/".join(f"{g:g}" for g in junction["fixed_plan"]) if junction.get("fixed_plan") else None
         rid = uuid.uuid4().hex[:10]
         out = web_dir("compare", rid)
         files, procs = {}, {}
         with lock:
             for old in runs.values():
                 stop(old)
-            for key in core.KEYS:
+            for key in (core.KEYS if pairs else [k for k in core.KEYS if k != "dqn"]):
                 files[key] = (str(out / f"{key}.jsonl"), str(out / f"{key}.err"))
                 cmd = core.build_run_command(key, str(d / "my_junction.yaml"), checkpoint, c.seed,
-                                             SPEEDS.get(c.speed, SPEEDS["normal"]), files[key][0])
+                                             SPEEDS.get(c.speed, SPEEDS["normal"]), files[key][0],
+                                             config=junction["config_yaml"], green=plan)
                 procs[key] = core.launch(cmd, files[key][1])
             runs[rid] = {"files": files, "procs": procs}
         return {"id": rid}
@@ -187,7 +219,7 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "unknown run")
         since = {"fixed": fixed, "rule": rule, "dqn": dqn}
         events, counts, done, failed = {}, {}, True, None
-        for key in core.KEYS:
+        for key in run["files"]:
             path, err = run["files"][key]
             all_events, _ = core.read_new_events(path, 0)
             events[key], counts[key] = all_events[since[key]:], len(all_events)
@@ -202,15 +234,17 @@ def create_app() -> FastAPI:
     @app.post("/api/evaluate")
     def evaluate_start(e: EvaluateIn):
         d = scenario_dir(e.scenario_id)
-        checkpoint = agent_path(e.agent_id)
+        pairs = junction_of(d)["layout"] == "pairs"
+        checkpoint = agent_path(e.agent_id) if pairs else None
         episodes = min(max(int(e.episodes), 5), 200)
         eid = uuid.uuid4().hex[:10]
         out = web_dir("evals", eid)
         cmd = [sys.executable, "-m", "traffic_drl.cli", "advise", "--spec", str(d / "spec.yaml"),
-               "--episodes", str(episodes), "--out-dir", str(out / "out"),
-               "--dqn", f"dqn={checkpoint}@{core.ROOT / core.config_for(checkpoint)}"]
+               "--episodes", str(episodes), "--out-dir", str(out / "out")]
+        if checkpoint:
+            cmd += ["--dqn", f"dqn={checkpoint}@{core.ROOT / core.config_for(checkpoint)}"]
         proc = subprocess.Popen(cmd, cwd=str(core.ROOT), stdout=open(out / "job.log", "w"), stderr=subprocess.STDOUT)
-        evals[eid] = {"dir": out, "proc": proc, "episodes": episodes}
+        evals[eid] = {"dir": out, "proc": proc, "episodes": episodes, "total": 3 if checkpoint else 2}
         return {"id": eid}
 
     @app.get("/api/evaluate/{eid}")
@@ -223,7 +257,7 @@ def create_app() -> FastAPI:
         code = ev["proc"].poll()
         advice_path = ev["dir"] / "out" / "advice.json"
         if code is None:
-            return {"state": "running", "finished": finished, "total": 3, "episodes": ev["episodes"]}
+            return {"state": "running", "finished": finished, "total": ev["total"], "episodes": ev["episodes"]}
         if code == 0 and advice_path.exists():
             advice = json.loads(advice_path.read_text())
             advice.pop("table_markdown", None)
@@ -238,10 +272,67 @@ def create_app() -> FastAPI:
         return FileResponse(path, media_type="text/html",
                             headers={"Content-Disposition": 'inline; filename="signal_timing_report.html"'})
 
+    # ---------------------------------------------------------------------- day
+    days = {}        # day id -> {"dir": Path, "proc": Popen, "periods": int, "episodes": int}
+
+    @app.post("/api/day")
+    def day_start(d: DayIn):
+        t = Traffic(phases=d.phases, current_green=d.current_green, mix_pct=d.mix_pct, turns_pct=d.turns_pct)
+        first = {a: float((d.periods[0].rates if d.periods else {}).get(a, 0) or 0) for a in intake.APPROACHES}
+        spec = _spec(t.model_copy(update={"rates": first}), "my_day")
+        for key in ("demand", "duration_minutes"):
+            spec.pop(key, None)
+        spec["day"] = []
+        for i, p in enumerate(d.periods, start=1):
+            entry = {"label": p.label.strip() or f"Period {i}",
+                     "demand": {a: float(p.rates.get(a, 0) or 0) for a in intake.APPROACHES}}
+            if p.hours.strip():
+                entry["hours"] = p.hours.strip()
+            spec["day"].append(entry)
+        did = uuid.uuid4().hex[:10]
+        out = web_dir("days", did)
+        try:
+            intake.build_day(spec, str(out / "check"))          # validate before starting the simulations
+        except intake.SpecError as e:
+            return JSONResponse({"error": str(e)}, status_code=422)
+        (out / "spec.yaml").write_text(yaml.safe_dump(spec, sort_keys=False))
+        episodes = min(max(int(d.episodes), 5), 200)
+        cmd = [sys.executable, "-m", "traffic_drl.cli", "advise-day", "--spec", str(out / "spec.yaml"),
+               "--episodes", str(episodes), "--out-dir", str(out / "out")]
+        proc = subprocess.Popen(cmd, cwd=str(core.ROOT), stdout=open(out / "job.log", "w"), stderr=subprocess.STDOUT)
+        days[did] = {"dir": out, "proc": proc, "periods": len(spec["day"]), "episodes": episodes}
+        return {"id": did}
+
+    @app.get("/api/day/{did}")
+    def day_poll(did: str):
+        day = days.get(_safe(did))
+        if not day:
+            raise HTTPException(404, "unknown day plan")
+        out = day["dir"] / "out"
+        log = (day["dir"] / "job.log").read_text() if (day["dir"] / "job.log").exists() else ""
+        code = day["proc"].poll()
+        if code is None:
+            finished = len(list(out.glob("period*/evaluation/compare_summary.csv")))
+            return {"state": "running", "finished": finished, "total": day["periods"], "episodes": day["episodes"]}
+        if code == 0 and (out / "day_advice.json").exists():
+            return {"state": "done", "advice": json.loads((out / "day_advice.json").read_text()),
+                    "report_url": f"/api/day/{did}/report.html"}
+        return {"state": "failed", "message": "\n".join(log.strip().splitlines()[-6:])}
+
+    @app.get("/api/day/{did}/report.html")
+    def day_report(did: str):
+        path = tj.workspace() / "web" / "days" / _safe(did) / "out" / "report.html"
+        if not path.exists():
+            raise HTTPException(404, "report not ready")
+        return FileResponse(path, media_type="text/html",
+                            headers={"Content-Disposition": 'inline; filename="day_timing_report.html"'})
+
     # -------------------------------------------------------------------- train
     @app.post("/api/train")
     def train_start(t: TrainIn):
         d = scenario_dir(t.scenario_id)
+        if junction_of(d)["layout"] != "pairs":
+            raise HTTPException(400, "Training your own agent is only available for the pairs layout so far.")
         episodes = min(max(int(t.episodes), 2), 300)
         job_dir, _ = tj.start_job(str(d / "my_junction.yaml"), name="my_junction", episodes=episodes,
                                   seeds=tuple(range(min(max(int(t.seeds), 1), 6))))
