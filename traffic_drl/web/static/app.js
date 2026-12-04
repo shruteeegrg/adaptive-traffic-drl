@@ -258,11 +258,11 @@ function verdictText(fin) {
   const f = fin.fixed.mean_total_waiting, r = fin.rule.mean_total_waiting, d = fin.dqn ? fin.dqn.mean_total_waiting : null, pct = (a, b) => Math.round(Math.abs(a - b) / Math.max(b, 1e-9) * 100);
   const lines = [];
   if (f < 0.5 && r < 0.5) lines.push("Traffic was so light that every controller kept vehicles moving; there is nothing to separate them.");
-  else lines.push(r < f * 0.95 ? `The density rule had <b>${pct(r, f)}% fewer vehicles waiting</b> than the fixed timer (${num(r)} vs ${num(f)}).`
-    : r > f * 1.05 ? `Here the fixed timer did better than the density rule (${num(f)} vs ${num(r)} vehicles waiting).` : `The density rule and the fixed timer were about level (${num(r)} vs ${num(f)}).`);
-  if (d !== null) lines.push(Math.abs(d - r) < Math.max(0.05 * r, 2) ? `The trained agent and the density rule are about level here (${num(d)} vs ${num(r)}).`
-    : d < r ? `The trained agent had <b>${pct(d, r)}% fewer vehicles waiting</b> than the density rule (${num(d)} vs ${num(r)}).` : `Here the density rule did better: the trained agent had ${pct(d, r)}% more vehicles waiting (${num(d)} vs ${num(r)}).`);
-  return `<p>${lines.join("</p><p>")}</p><small>One run is a single sample. The next step repeats it on fresh random traffic and tests the differences.</small>`;
+  else lines.push(r < f * 0.95 ? `Smart timing had <b>${pct(r, f)}% fewer vehicles waiting</b> than your current timing (${num(r)} vs ${num(f)}).`
+    : r > f * 1.05 ? `Here your current timing did better than smart timing (${num(f)} vs ${num(r)} vehicles waiting).` : `Smart timing and your current timing were about level (${num(r)} vs ${num(f)}).`);
+  if (d !== null) lines.push(Math.abs(d - r) < Math.max(0.05 * r, 2) ? `The trained agent and smart timing are about level here (${num(d)} vs ${num(r)}).`
+    : d < r ? `The trained agent had <b>${pct(d, r)}% fewer vehicles waiting</b> than smart timing (${num(d)} vs ${num(r)}).` : `Here smart timing did better: the trained agent had ${pct(d, r)}% more vehicles waiting (${num(d)} vs ${num(r)}).`);
+  return `<p>${lines.join("</p><p>")}</p><small>One run is a single sample. The next step repeats it many times on fresh random traffic to see if the difference is real.</small>`;
 }
 async function ensureScenario() {
   if (state.scenarioId && !state.dirty) return state.scenarioId;
@@ -304,8 +304,8 @@ async function startCompare() {
 function syncAgentUI() {
   const pairs = isPairs(), sel = $("#agent").closest("label");
   if (sel) sel.style.display = pairs ? "" : "none";
-  $("#comparetitle").textContent = pairs ? "Three controllers, the same traffic" : "Your current plan against the density rule, same traffic";
-  if (!pairs) $("#agentnote").textContent = "No learned agent for this layout yet: your current plan is compared with the density rule.";
+  $("#comparetitle").textContent = pairs ? "Three timings, the same traffic" : "Your current timing against smart timing, on the same traffic";
+  if (!pairs) $("#agentnote").textContent = "There is no trained agent for this layout yet, so your current timing is compared with smart timing.";
   else { const a = state.agents.find((x) => x.id === state.agentId); $("#agentnote").textContent = a ? a.note : ""; }
 }
 function syncTrainUI() {
@@ -331,7 +331,7 @@ function bindCompare() {
 
 /* ───────────── step 3: evaluation ───────────── */
 function barChart(evidence, recommended) {
-  const label = (c) => (c === "fixed" ? "Fixed timer (current)" : c === "rule" ? "Density rule" : "Trained agent");
+  const label = (c) => (c === "fixed" ? "Your current timing" : c === "rule" ? "Smart timing" : "Trained agent");
   const color = (c) => (c === "fixed" ? "#8a8985" : c === "rule" ? "#eb6834" : "#2a78d6");
   const top = Math.max(...evidence.map((e) => e.mean_waiting + (e.ci95 || 0))) * 1.1 || 1, left = 170, width = 520, row = 40, H = evidence.length * row + 30;
   const x = (v) => left + width * v / top;
@@ -343,7 +343,7 @@ function barChart(evidence, recommended) {
     o += `<line x1="${x(Math.max(e.mean_waiting - ci, 0))}" x2="${x(e.mean_waiting + ci)}" y1="${y + 13}" y2="${y + 13}" stroke="#12202e" stroke-width="2"/>`;
     o += `<text x="${x(e.mean_waiting + ci) + 8}" y="${y + 18}" font-size="14" fill="#12202e">${num(e.mean_waiting)}</text>`;
   });
-  return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="#5d6b78">average vehicles waiting (lower is better; line is the 95% confidence interval)</text></svg>`;
+  return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="#5d6b78">average vehicles waiting (lower is better; the black line shows the likely range)</text></svg>`;
 }
 function pTxt(p) { return p === null || p === "" || p === undefined ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
 function baselineLine(b) {
@@ -353,23 +353,23 @@ function baselineLine(b) {
   return `<p class="hint" style="margin-bottom:10px">Compared against ${who}: green ${b.green_seconds.join(" / ")} s, cycle ${b.cycle_seconds} s, each road waits ${lo === hi ? lo : lo + " to " + hi} s on red.</p>`;
 }
 function renderResult(r) {
-  const a = r.advice, ctrl = (c) => (c === "fixed" ? "Fixed timer (current)" : c === "rule" ? "Density rule" : "Trained agent");
-  const rows = a.evidence.map((e) => `<tr><td>${ctrl(e.controller)}</td><td class="n">${num(e.mean_waiting)} ± ${num(e.ci95)}</td><td class="n">${e.controller === "fixed" ? "—" : (e.change_vs_fixed_pct > 0 ? "+" : "") + num(e.change_vs_fixed_pct) + "%"}</td><td class="n">${e.controller === "fixed" ? "—" : pTxt(e.p_welch)}</td><td class="n">${num(e.wait_per_vehicle_s)}</td><td class="n">${Math.round(e.vehicles_per_hour)}</td><td>${e.controller === "fixed" ? "current practice" : e.verdict}</td></tr>`).join("");
+  const a = r.advice, ctrl = (c) => (c === "fixed" ? "Your current timing" : c === "rule" ? "Smart timing" : "Trained agent");
+  const rows = a.evidence.map((e) => `<tr><td>${ctrl(e.controller)}</td><td class="n">${num(e.mean_waiting)} ± ${num(e.ci95)}</td><td class="n">${e.controller === "fixed" ? "—" : (e.change_vs_fixed_pct > 0 ? "+" : "") + num(e.change_vs_fixed_pct) + "%"}</td><td class="n">${e.controller === "fixed" ? "—" : pTxt(e.p_welch)}</td><td class="n">${num(e.wait_per_vehicle_s)}</td><td class="n">${Math.round(e.vehicles_per_hour)}</td><td>${e.controller === "fixed" ? "your baseline" : ({ better: "Better", worse: "Worse", tie: "No clear difference", small: "Too small to matter" }[e.verdict] || e.verdict)}</td></tr>`).join("");
   const settings = Object.entries(a.settings).filter(([k]) => k !== "controller").map(([k, v]) => `<tr><td>${k.replace(/_/g, " ").replace(/^./, (s) => s.toUpperCase())}</td><td>${v}</td></tr>`).join("");
   const root = $("#evalresult");
   root.innerHTML = `<div class="result">
     <div class="card headline"><div class="big"></div><span class="tag"></span><ul></ul></div>
-    <div class="card"><h3>What we found</h3>${baselineLine(a.baseline)}${barChart(a.evidence, a.recommended)}
-      <div style="overflow-x:auto"><table><tr><th>Controller</th><th class="n">Vehicles waiting</th><th class="n">Change vs fixed</th><th class="n">p-value</th><th class="n">Wait / vehicle (s)</th><th class="n">Vehicles / hour</th><th>Verdict</th></tr>${rows}</table></div>
-      <p class="hint" style="margin-top:8px">Better means statistically significant (p &lt; 0.05) and at least 5% and 2 vehicles waiting.</p></div>
-    <div class="cols"><div class="card"><h3>What to apply</h3><p><b></b></p><table class="kv">${settings}</table></div>
+    <div class="card"><h3>What happened</h3>${baselineLine(a.baseline)}${barChart(a.evidence, a.recommended)}
+      <div style="overflow-x:auto"><table><tr><th>Timing</th><th class="n">Vehicles waiting</th><th class="n">Change vs current</th><th class="n">Chance it is luck</th><th class="n">Wait per vehicle (s)</th><th class="n">Vehicles per hour</th><th>Result</th></tr>${rows}</table></div>
+      <p class="hint" style="margin-top:8px">"Better" means the difference is unlikely to be luck (chance below 0.05) and big enough to matter (at least 5% and 2 vehicles waiting).</p></div>
+    <div class="cols"><div class="card"><h3>What to set at the junction</h3><p><b></b></p><table class="kv">${settings}</table></div>
       <div class="card"><h3>Limits of this result</h3><ul class="list" id="caveats"></ul></div></div>
-    <div class="linkrow"><a class="cta" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a><button class="ghost" id="toTrain">Train an agent on this traffic →</button></div></div>`;
-  $(".headline .big", root).textContent = a.headline; $(".headline .tag", root).textContent = "Confidence: " + a.confidence;
+    <div class="linkrow"><a class="cta" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a>${isPairs() ? '<button class="ghost" id="toTrain">Train an agent on this traffic →</button>' : ""}</div></div>`;
+  $(".headline .big", root).textContent = a.headline; $(".headline .tag", root).textContent = "How sure: " + a.confidence;
   a.reasons.forEach((t) => { const li = el("li"); li.textContent = t; $(".headline ul", root).append(li); });
   $(".cols .card b", root).textContent = a.settings.controller;
   a.caveats.forEach((t) => { const li = el("li"); li.textContent = t; $("#caveats", root).append(li); });
-  $("#toTrain", root).addEventListener("click", () => goStep(4));
+  if ($("#toTrain", root)) $("#toTrain", root).addEventListener("click", () => goStep(4));
   root.hidden = false;
 }
 async function startEval() {
