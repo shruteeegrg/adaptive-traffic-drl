@@ -17,8 +17,8 @@
     <button data-step="0" class="on">Home</button>
     <button data-step="1"><b>1</b> Traffic</button>
     <button data-step="2" disabled><b>2</b> Live demo</button>
-    <button data-step="3" disabled><b>3</b> Verdict &amp; report</button>
-    <button data-step="4" disabled><b>4</b> Train your agent</button>
+    <button data-step="3" disabled><b>3</b> Is it really better?</button>
+    <button data-step="4" disabled><b>4</b> Train an agent <small>(optional)</small></button>
     <button data-step="5" id="dayTab">Plan a day</button>
   </nav>
 </header>
@@ -48,7 +48,7 @@
   <section id="step1" class="step">
     <div class="intro">
       <h1>Live demo: describe the traffic at your junction</h1>
-      <p class="lead">Set how many vehicles arrive on each road, what kind they are, and how they turn. Then say how your signal runs today and watch the controllers handle exactly the same traffic.</p>
+      <p class="lead">Set how many vehicles arrive on each road, what kind they are, and how they turn. Then say how your signal works today. You will watch your current timing and a smarter timing handle exactly the same traffic.</p>
     </div>
     <div class="presets" id="presets" role="group" aria-label="Starting points"></div>
     <div class="builder">
@@ -97,7 +97,7 @@
           <div id="advisories"></div>
           <div id="traffic-error" class="error" hidden></div>
         </div>
-        <button class="cta" id="goCompare">Compare controllers live <span aria-hidden="true">→</span></button>
+        <button class="cta" id="goCompare">Watch the timings compete <span aria-hidden="true">→</span></button>
         <button class="ghost" id="goDay">Plan the whole day instead →</button>
       </aside>
     </div>
@@ -106,8 +106,8 @@
   <!-- 2 ─ live comparison -->
   <section id="step2" class="step">
     <div class="intro">
-      <h1 id="comparetitle">Your plan against the alternatives, same traffic</h1>
-      <p class="lead">Each junction below receives identical vehicles at identical times. Only the signal logic differs.</p>
+      <h1 id="comparetitle">Your current timing against the alternatives, same traffic</h1>
+      <p class="lead">Each junction below gets the same vehicles at the same times. Only how the lights are timed differs.</p>
     </div>
     <div class="toolbar">
       <label>Trained agent <select id="agent"></select></label>
@@ -122,19 +122,19 @@
       <svg id="wait" viewBox="0 0 900 262" role="img" aria-label="Vehicles waiting over simulated time, per controller"></svg>
     </div>
     <div class="verdict" id="verdict" hidden></div>
-    <div class="actions"><button class="cta" id="goEval" disabled>Get the full verdict and report <span aria-hidden="true">→</span></button></div>
+    <div class="actions"><button class="cta" id="goEval" disabled>Check if the difference is real <span aria-hidden="true">→</span></button></div>
   </section>
 
   <!-- 3 ─ verdict -->
   <section id="step3" class="step">
     <div class="intro">
       <h1>Is the difference real?</h1>
-      <p class="lead">One live run is a single sample. This repeats the comparison on fresh random traffic and tests the differences statistically.</p>
+      <p class="lead">What you just watched is one run, and one run can be lucky. This repeats the comparison many times on new random traffic, then checks whether the difference is big enough to trust.</p>
     </div>
     <div class="card evalcfg" id="evalcfg">
       <div>
-        <h3>Runs per controller</h3>
-        <div class="seg" id="runs" role="group"><button data-v="10">10 <small>quick look</small></button><button data-v="30" class="on">30 <small>moderate</small></button><button data-v="100">100 <small>firm</small></button></div>
+        <h3>How carefully should it test?</h3>
+        <div class="seg" id="runs" role="group"><button data-v="10">Quick <small>rough idea</small></button><button data-v="30" class="on">Standard <small>recommended</small></button><button data-v="100">Thorough <small>slowest</small></button></div>
         <p id="evaltime"></p>
       </div>
       <button class="cta" id="startEval">Run the evaluation</button>
