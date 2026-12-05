@@ -67,29 +67,28 @@ def recommend(summary: list, episode_rows: list, load_notes=None, metric: str = 
     reasons = []
     if not wins:
         choice = FIXED_LABEL
-        reasons.append("No tested alternative reduced waiting significantly and meaningfully against the fixed timer.")
+        reasons.append("No alternative timing clearly reduced waiting compared with the current timing, so there is no reason to change it.")
     else:
         choice = min(wins, key=lambda c: rows[c]["mean"])
         if choice.startswith(DQN_LABEL) and RULE_LABEL in rows:
             vs_rule = _better(vals(choice), vals(RULE_LABEL))
             if vs_rule["verdict"] != "better":
-                reasons.append(f"The learned controller '{choice}' does not beat the simpler density rule "
-                               f"significantly and meaningfully (verdict: {vs_rule['verdict']}), so the rule is recommended.")
+                reasons.append(f"The learned controller '{choice}' is not clearly better than the simpler smart timing (result: {vs_rule['verdict']}), so smart timing is recommended.")
                 choice = RULE_LABEL if RULE_LABEL in wins else FIXED_LABEL
             else:
-                reasons.append(f"The learned controller '{choice}' beats both the fixed timer and the density rule.")
+                reasons.append(f"The learned controller '{choice}' is clearly better than both the current timing and smart timing.")
     chosen = rows[choice]
     change = 0.0 if choice == FIXED_LABEL else chosen["change_pct"]
     if choice != FIXED_LABEL and not reasons:
-        reasons.append(f"{choice} is significantly and meaningfully better than the fixed timer ({change:+.1f}%).")
+        reasons.append(f"{choice} clearly reduced waiting compared with the current timing ({change:+.1f}%).")
 
     if n < MIN_EPISODES_FOR_CONFIDENCE:
         confidence = "preliminary"
-        reasons.append(f"Only {n} episodes per controller were run; use at least {MIN_EPISODES_FOR_CONFIDENCE} "
-                       "(100 recommended) before acting on this.")
+        reasons.append(f"Only {n} test runs were made for each timing; use at least {MIN_EPISODES_FOR_CONFIDENCE} "
+                       "(100 is best) before acting on this.")
     elif n < FIRM_EPISODES:
         confidence = "moderate"
-        reasons.append(f"{n} episodes per controller is a reasonable check; {FIRM_EPISODES} gives a firm result.")
+        reasons.append(f"{n} test runs for each timing is a reasonable check; {FIRM_EPISODES} gives a firm result.")
     else:
         confidence = "firm"
 
@@ -108,9 +107,9 @@ def recommend(summary: list, episode_rows: list, load_notes=None, metric: str = 
 def headline(advice: dict) -> str:
     c = advice["recommended"]
     if c == FIXED_LABEL:
-        return "Keep the current fixed timer: no alternative was clearly better on this traffic."
-    what = "the density-responsive rule" if c == RULE_LABEL else f"the learned controller '{c}'"
-    return (f"Use {what}: {abs(advice['change_vs_fixed_pct']):.0f}% fewer vehicles waiting than the fixed timer "
+        return "Keep the current timing: no alternative was clearly better on this traffic."
+    what = "smart timing (the density rule)" if c == RULE_LABEL else f"the learned controller '{c}'"
+    return (f"Use {what}: {abs(advice['change_vs_fixed_pct']):.0f}% fewer vehicles waiting than the current timing "
             f"({advice['confidence']}, {advice['episodes']} simulated runs each).")
 
 
@@ -126,7 +125,7 @@ def settings_for(choice: str, controllers: list) -> dict:
             return {"controller": "fixed timer", "green_seconds_per_phase": greens}
         if kind == "actuated":
             p = dict(item.split("=") for item in arg.split(",") if item)
-            return {"controller": "density-responsive rule",
+            return {"controller": "smart timing (density rule)",
                     "minimum_green_seconds": float(p["min"]), "maximum_green_seconds": float(p["max"]),
                     "switch_when_other_road_has_more_than_x_times_the_vehicles": float(p["ratio"]),
                     "switch_when_current_road_has_at_most_vehicles": float(p["gap"]),

@@ -53,7 +53,7 @@ def test_fixed_kept_when_nothing_is_clearly_better():
 def test_dqn_must_beat_the_rule_not_just_the_fixed_timer():
     advice = advisor.recommend(*_comparison(_data(fixed=60, rule=40, dqn=39.5)))
     assert advice["recommended"] == "rule"
-    assert any("does not beat the simpler density rule" in r for r in advice["reasons"])
+    assert any("not clearly better than the simpler smart timing" in r for r in advice["reasons"])
 
 
 def test_dqn_recommended_when_it_clearly_beats_the_rule():
@@ -64,7 +64,7 @@ def test_dqn_recommended_when_it_clearly_beats_the_rule():
 def test_few_episodes_are_flagged_preliminary():
     data = {c: v[:5] for c, v in _data(fixed=60, rule=40).items()}
     advice = advisor.recommend(*_comparison(data))
-    assert advice["confidence"] == "preliminary" and any("Only 5 episodes" in r for r in advice["reasons"])
+    assert advice["confidence"] == "preliminary" and any("Only 5 test runs" in r for r in advice["reasons"])
 
 
 def test_caveats_carry_intake_notes_and_limits():
