@@ -62,18 +62,22 @@ const num = (v, d = 1) => Number(v).toFixed(d);
 /* ───────────── navigation ───────────── */
 function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
-  const demo = n >= 1 && n <= 4, home = n === 0, day = n === 5;
-  $$("#steps button").forEach((b) => b.classList.toggle("on", (+b.dataset.nav === 0 && home) || (+b.dataset.nav === 5 && day) || (+b.dataset.nav === 1 && demo)));
+  const demo = n >= 1 && n <= 4;
+  $$("#steps .nav-item").forEach((b) => {
+    const k = +b.dataset.nav, on = (k === 0 && n === 0) || (k === 5 && n === 5) || (k === 1 && demo);
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
   $("#substeps").hidden = !demo;
   $$("#substeps button").forEach((b) => {
     const k = +b.dataset.step;
     b.classList.toggle("on", k === n); b.disabled = k > state.unlocked;
     b.classList.toggle("done", k < n && k <= state.unlocked);
+    if (k === n) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
   });
   window.scrollTo({ top: 0 });
   if (n === 4) syncTrainUI();
   if (n === 1) startJunction(); else stopJunction();
-  if (n === 5) renderDayRows();
+  if (n === 5) initDay();
 }
 function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#substeps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
 $("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goStep(+b.dataset.nav); });
@@ -280,7 +284,7 @@ async function startCompare() {
   let run;
   try { await ensureScenario(); run = await api("/api/compare", { body: { scenario_id: state.scenarioId, agent_id: state.agentId, seed: 40000 + state.seedCounter++ * 7, speed: state.speed } }); }
   catch (e) { $("#runstatus").textContent = ""; toast("Could not start the comparison: " + e.message); return; }
-  unlock(4); unlock(2); goStepButtons();
+  unlock(4); unlock(2); unlock(state.unlocked);
   const tick = async () => {
     let r; try { r = await api(`/api/compare/${run.id}?fixed=${counts.fixed}&rule=${counts.rule}&dqn=${counts.dqn}`); } catch (e) { clearInterval(state.poll); toast(e.message); return; }
     activeControllers().forEach((c) => {
@@ -301,7 +305,7 @@ async function startCompare() {
     if (r.failed) { clearInterval(state.poll); $("#runstatus").textContent = ""; toast("The simulation could not run: " + r.failed.split("\n").pop(), 9000); }
     if (r.done) {
       clearInterval(state.poll); $("#verdict").innerHTML = verdictText(last); $("#verdict").hidden = false;
-      $("#goEval").disabled = false; unlock(3); goStepButtons();
+      $("#goEval").disabled = false; unlock(3); unlock(state.unlocked);
     }
   };
   state.poll = setInterval(tick, 220); tick();
@@ -456,156 +460,239 @@ function bindTrain() {
   $("#cancelTrain").addEventListener("click", async () => { try { await api(`/api/train/${state.trainId}/cancel`, { method: "POST" }); $("#cancelTrain").disabled = true; toast("Cancelling…"); } catch (e) { toast(e.message); } });
 }
 
-/* ───────────── step 5: day plan ───────────── */
+/* ───────────── plan the day: a three-step form, then results ───────────── */
 const DAY_DEFAULT = [
   { label: "Night", hours: "22:00-06:00", rates: { east: 40, north: 60, west: 40, south: 60 } },
   { label: "Morning rush", hours: "07:00-10:00", rates: { east: 200, north: 400, west: 200, south: 400 } },
   { label: "Midday", hours: "10:00-16:00", rates: { east: 150, north: 250, west: 150, south: 250 } },
   { label: "Evening rush", hours: "16:00-19:00", rates: { east: 350, north: 250, west: 350, south: 250 } },
 ];
-const DAY_ORDER = ["east", "north", "west", "south"], DAY_MAX = 8;
-state.day = structuredClone(DAY_DEFAULT); state.dayRuns = 30;
+const DAY_ORDER = ["east", "north", "west", "south"], DAY_MAX = 8, HOURS_RE = /^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/;
+const ROAD_COLOR = { east: "var(--road-east)", north: "var(--road-north)", west: "var(--road-west)", south: "var(--road-south)" };
+state.day = structuredClone(DAY_DEFAULT); state.dayRuns = 30; state.dayStep = 1; state.dayId = null;
+const total = (p) => DAY_ORDER.reduce((s, a) => s + (+p.rates[a] || 0), 0);
+const fmt = (n) => Math.round(n).toLocaleString("en-US");
+const showErr = (id, msg) => { const e = $("#" + id); e.hidden = !msg; e.textContent = msg ? "⚠ " + msg : ""; };
+
+function initDay() {
+  if (!$("#dayrunning").hidden || !$("#dayresult").hidden) return;      // a run or its results are on screen: leave them
+  $("#dayform").hidden = false; renderDayJunction(); renderDayRows(); paneTo(state.dayStep);
+}
+function paneTo(n) {
+  state.dayStep = n;
+  $$("#dayform .pane").forEach((p) => { p.hidden = +p.dataset.pane !== n; });
+  $$("#daystepper li").forEach((li) => {
+    const k = +li.dataset.s; li.classList.toggle("done", k < n);
+    if (k === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+  });
+  if (n === 3) renderReview();
+  window.scrollTo({ top: 0 });
+}
+function renderRound() {
+  const phases = phaseList(), g = phases.map((p) => +state.t.green[p.key] || 0), p = planText();
+  $("#roundbar").innerHTML = phases.map((ph, i) => `<i style="flex:${g[i]};background:${ROAD_COLOR[ph.key] || "var(--data-current)"}" title="${ph.label}: ${g[i]} s"><span>${g[i] >= 18 ? ph.label[0] + " " + g[i] + "s" : ""}</span></i><i class="yellow" style="flex:${YELLOW}" title="yellow ${YELLOW} s"></i>`).join("");
+  $("#roundsecs").textContent = p.cycle + " s"; $("#redsecs").textContent = p.reds;
+}
 function renderDayJunction() {
   $$("#daylayout button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.t.phases));
   $("#daylayouthint").textContent = isPairs() ? "North and south get green together, then east and west get green together."
-    : "Each road gets its own green in turn (east, north, west, south), while the other three wait. This is the usual arrangement at a Kathmandu junction.";
-  $("#daygreens").innerHTML = phaseList().map((p) => `<label>${p.label}<input type="number" min="5" max="180" step="1" data-k="${p.key}" value="${state.t.green[p.key]}"></label>`).join("");
+    : "Each road gets its own green in turn (east, north, west, south) while the other three wait. This is the usual arrangement at a Kathmandu junction.";
+  $("#daygreens").innerHTML = phaseList().map((p) => `<label>${p.label}<input type="number" inputmode="numeric" min="5" max="180" step="1" data-k="${p.key}" value="${state.t.green[p.key]}" aria-describedby="greenerr"></label>`).join("");
   $$("#daygreens input").forEach((i) => i.addEventListener("input", () => {
-    state.t.green[i.dataset.k] = Math.max(5, Math.min(180, +i.value || 5)); dayCycle(); store.set({ t: state.t });
+    const v = +i.value, ok = Number.isInteger(v) && v >= 5 && v <= 180;
+    i.setAttribute("aria-invalid", ok ? "false" : "true");
+    if (ok) { state.t.green[i.dataset.k] = v; renderRound(); store.set({ t: state.t }); showErr("greenerr", ""); }
   }));
-  dayCycle();
+  renderRound();
 }
-function dayCycle() {
-  const p = planText();
-  $("#daycycle").textContent = `That means a full round takes ${p.cycle} seconds, and a road waits about ${p.reds} on red before its next green.`;
+function validateJunction() {
+  const bad = $$("#daygreens input").filter((i) => i.getAttribute("aria-invalid") === "true" || !(Number.isInteger(+i.value) && +i.value >= 5 && +i.value <= 180));
+  bad.forEach((i) => i.setAttribute("aria-invalid", "true"));
+  showErr("greenerr", bad.length ? "Each green must be a whole number of seconds from 5 to 180." : "");
+  return !bad.length;
 }
 function renderDayRows() {
-  renderDayJunction();
   const body = $("#daytable tbody"); body.innerHTML = "";
+  const top = Math.max(...state.day.map(total), 100);
   state.day.forEach((p, i) => {
     const tr = el("tr");
-    tr.innerHTML = `<td><input data-i="${i}" data-f="label" aria-label="Name of this part of the day" maxlength="40"></td><td><input data-i="${i}" data-f="hours" aria-label="Hours" placeholder="07:00-10:00" maxlength="11"></td>` +
-      DAY_ORDER.map((a) => `<td><input type="number" min="0" max="1500" step="10" data-i="${i}" data-r="${a}" aria-label="${cap(a)} vehicles per hour"></td>`).join("") +
-      `<td><button class="ghost" data-del="${i}" aria-label="Remove this part of the day" ${state.day.length <= 2 ? "disabled" : ""}>×</button></td>`;
+    tr.innerHTML = `<td><input data-i="${i}" data-f="label" aria-label="Name of this part of the day" maxlength="40"></td><td><input data-i="${i}" data-f="hours" aria-label="Hours, for example 07:00-10:00" placeholder="07:00-10:00" maxlength="11"></td>` +
+      DAY_ORDER.map((a) => `<td><input type="number" inputmode="numeric" min="0" max="1500" step="10" data-i="${i}" data-r="${a}" aria-label="${cap(a)} vehicles per hour"></td>`).join("") +
+      `<td><div class="total"><b></b><span><i></i></span></div></td><td><button class="ghost icon" data-del="${i}" aria-label="Remove this part of the day" ${state.day.length <= 2 ? "disabled" : ""}>×</button></td>`;
     $('[data-f="label"]', tr).value = p.label; $('[data-f="hours"]', tr).value = p.hours;
     DAY_ORDER.forEach((a) => { $(`[data-r="${a}"]`, tr).value = p.rates[a]; });
-    body.append(tr);
+    tr.dataset.i = i; body.append(tr);
   });
-  $("#dayAdd").disabled = state.day.length >= DAY_MAX;
-  renderGlance(); dayEstimate();
+  refreshTotals(); $("#dayAdd").disabled = state.day.length >= DAY_MAX; dayEstimate();
 }
-function renderGlance() {
-  const totals = state.day.map((p) => DAY_ORDER.reduce((s, a) => s + (+p.rates[a] || 0), 0)), top = Math.max(...totals, 100);
-  $("#glance").innerHTML = state.day.map((p, i) => `<div class="gl"><span class="gn"></span><span class="gb"><i style="width:${Math.max(2, 100 * totals[i] / top)}%"></i></span><b>${Math.round(totals[i])}</b></div>`).join("");
-  $$("#glance .gn").forEach((n, i) => { n.textContent = state.day[i].label || `Part ${i + 1}`; });
+function refreshTotals() {
+  const top = Math.max(...state.day.map(total), 100);
+  $$("#daytable tbody tr").forEach((tr) => { const t = total(state.day[+tr.dataset.i]); $(".total b", tr).textContent = fmt(t); $(".total i", tr).style.width = Math.max(2, 100 * t / top) + "%"; });
+}
+function validateTraffic() {
+  const problems = [];
+  $$("#daytable tbody tr").forEach((tr) => {
+    const p = state.day[+tr.dataset.i], hrs = $('[data-f="hours"]', tr);
+    const badHours = p.hours.trim() && !HOURS_RE.test(p.hours.trim());
+    hrs.setAttribute("aria-invalid", badHours ? "true" : "false");
+    if (badHours) problems.push(`"${p.label || "Part " + (+tr.dataset.i + 1)}": write the hours like 07:00-10:00, or leave them empty.`);
+    else if (total(p) <= 0) { problems.push(`"${p.label || "Part " + (+tr.dataset.i + 1)}" has no vehicles. Enter at least one road.`); $$("input[data-r]", tr).forEach((x) => x.setAttribute("aria-invalid", "true")); }
+  });
+  showErr("trafficerr", problems[0] || ""); return !problems.length;
+}
+function renderReview() {
+  const p = planText(), phases = phaseList();
+  $("#sumjunction").innerHTML = `<dt>Lights</dt><dd>${isPairs() ? "Opposite roads together" : "One road at a time"}</dd><dt>Green now</dt><dd>${phases.map((x) => `${x.label} ${state.t.green[x.key]} s`).join(", ")}</dd><dt>Full round</dt><dd>${p.cycle} s</dd><dt>Wait on red</dt><dd>${p.reds}</dd>`;
+  $("#sumtraffic").innerHTML = state.day.map(() => "<dt></dt><dd></dd>").join("");
+  $$("#sumtraffic dt").forEach((d, i) => { d.textContent = state.day[i].label || `Part ${i + 1}`; });
+  $$("#sumtraffic dd").forEach((d, i) => { d.textContent = `${fmt(total(state.day[i]))} vehicles per hour` + (state.day[i].hours ? `, ${state.day[i].hours}` : ""); });
+  dayEstimate();
 }
 function dayEstimate() {
   const n = state.day.length, min = Math.max(1, Math.round((10 + (state.dayRuns * 3 + 6 * 4) * 1.7 * Math.ceil(n / 5)) / 60));
-  $("#daytime").textContent = `Takes about ${min} minute${min > 1 ? "s" : ""} for ${n} parts of the day. You can leave the page open.`;
+  $("#daytime").textContent = `About ${min} minute${min > 1 ? "s" : ""} for ${n} parts of the day. Each option is tested many times on different random traffic, so the answer is not down to luck. You can leave the page open.`;
 }
 function bindDay() {
-  $("#choosePlan").addEventListener("click", () => { goStep(5); renderDayRows(); });
+  $("#choosePlan").addEventListener("click", () => goStep(5));
   $("#chooseLive").addEventListener("click", () => goStep(1));
-  $("#goDay").addEventListener("click", () => { goStep(5); renderDayRows(); });
+  $("#goDay").addEventListener("click", () => goStep(5));
   $("#daylayout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderDayJunction(); store.set({ t: state.t }); });
   $("#daytable").addEventListener("input", (e) => {
     const t = e.target, p = state.day[+t.dataset.i]; if (!p) return;
     if (t.dataset.f) p[t.dataset.f] = t.value; else if (t.dataset.r) p.rates[t.dataset.r] = Math.max(0, Math.min(1500, +t.value || 0));
-    renderGlance();
+    t.setAttribute("aria-invalid", "false"); refreshTotals();
   });
   $("#daytable").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (b && state.day.length > 2) { state.day.splice(+b.dataset.del, 1); renderDayRows(); } });
-  $("#dayAdd").addEventListener("click", () => { state.day.push({ label: `Part ${state.day.length + 1}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } }); renderDayRows(); });
+  const blank = (n) => ({ label: `Part ${n}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } });
+  $("#dayAdd").addEventListener("click", () => { state.day.push(blank(state.day.length + 1)); renderDayRows(); });
   $("#dayDefault").addEventListener("click", () => { state.day = structuredClone(DAY_DEFAULT); renderDayRows(); });
-  $("#dayClear").addEventListener("click", () => { state.day = state.day.slice(0, 2).map((p, i) => ({ label: `Part ${i + 1}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } })); renderDayRows(); });
-  $("#dayruns").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.dayRuns = +b.dataset.v; $$("#dayruns button").forEach((x) => x.classList.toggle("on", x === b)); dayEstimate(); });
+  $("#dayClear").addEventListener("click", () => { state.day = [blank(1), blank(2)]; renderDayRows(); });
+  $("#dayruns").addEventListener("change", (e) => { state.dayRuns = +e.target.value; dayEstimate(); });
+  $("#daystepper").addEventListener("click", (e) => { const li = e.target.closest("li.done"); if (li) paneTo(+li.dataset.s); });
+  $$("#dayform [data-next]").forEach((b) => b.addEventListener("click", () => { if (state.dayStep === 1 && !validateJunction()) return; if (state.dayStep === 2 && !validateTraffic()) return; paneTo(state.dayStep + 1); }));
+  $$("#dayform [data-back]").forEach((b) => b.addEventListener("click", () => paneTo(state.dayStep - 1)));
   $("#startDay").addEventListener("click", startDay);
 }
 async function startDay() {
-  $("#dayerr").textContent = ""; $("#dayresult").hidden = true;
+  showErr("dayerr", ""); $("#dayresult").hidden = true;
   let run;
   try {
     run = await api("/api/day", { body: { periods: state.day, phases: state.t.phases, current_green: state.t.green, mix_pct: state.t.mix, turns_pct: state.t.turns, episodes: state.dayRuns } });
-  } catch (e) { $("#dayerr").textContent = e.message; toast("Could not start: " + e.message); return; }
-  $("#daycfg").hidden = true; $("#dayprogress").hidden = false; $("#daybar").style.width = "3%"; $("#daytext").textContent = "Starting…";
+  } catch (e) { showErr("dayerr", e.message); toast("Could not start: " + e.message); return; }
+  $("#dayform").hidden = true; $("#dayrunning").hidden = false; $("#daybar").style.width = "4%"; $("#daytext").textContent = "Starting…";
   const began = Date.now();
   const tick = async () => {
     let r; try { r = await api("/api/day/" + run.id); } catch (e) { clearInterval(state.dayPoll); toast(e.message); return; }
     if (r.state === "running") {
-      $("#daybar").style.width = Math.max(3, (r.finished / r.total) * 100) + "%";
+      $("#daybar").style.width = Math.max(4, (r.finished / r.total) * 100) + "%";
       $("#daytext").textContent = `${r.finished} of ${r.total} parts of the day finished · ${Math.round((Date.now() - began) / 1000)} seconds so far.`;
     } else {
-      clearInterval(state.dayPoll); $("#dayprogress").hidden = true; $("#daycfg").hidden = false;
-      if (r.state === "done") renderDay(r); else toast("Something went wrong: " + (r.message || "unknown error").split("\n").pop(), 9000);
+      clearInterval(state.dayPoll); $("#dayrunning").hidden = true;
+      if (r.state === "done") renderDay(r);
+      else { $("#dayform").hidden = false; paneTo(3); showErr("dayerr", "Something went wrong. Try again."); toast("Something went wrong: " + (r.message || "unknown error").split("\n").pop(), 9000); }
     }
   };
   state.dayId = run.id; state.dayPoll = setInterval(tick, 2000); tick();
 }
-const ROAD_COLORS = { east: "#2a78d6", north: "#1e9e5a", west: "#e0a100", south: "#7a4fd1" };
+const lessText = (v) => (Math.round(v) === 0 ? "no change" : v < 0 ? `${Math.round(-v)}% less` : `${Math.round(v)}% more`);
+const pillFor = (v) => `<span class="pill ${Math.round(v) < 0 ? "good" : Math.round(v) > 0 ? "bad" : "flat"}">${lessText(v)}</span>`;
 function greenBar(p) {
-  const phases = phaseList(), g = p.retimed.green_seconds, total = g.reduce((a, b) => a + b, 0);
-  return `<div class="gbar" aria-label="Green time per road">${g.map((v, i) => `<i style="flex:${v};background:${ROAD_COLORS[phases[i].key] || "#8a8985"}" title="${phases[i].label} ${Math.round(v)} s"><span>${phases[i].label[0]} ${Math.round(v)}s</span></i>`).join("")}</div>`;
+  const phases = phaseList();
+  return `<div class="greenbar" aria-hidden="true">${p.retimed.green_seconds.map((v, i) => `<i style="flex:${v};background:${ROAD_COLOR[phases[i].key] || "var(--data-current)"}"><span>${phases[i].label[0]} ${Math.round(v)}</span></i>`).join("")}</div>`;
+}
+function niceMax(v) { const raw = v * 1.1 / 4, pow = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / pow, step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow; return { step, max: step * 4 }; }
+function waitChart(a) {
+  const W = 640, H = 280, L = 44, R = 12, T = 12, B = 44, n = a.periods.length;
+  const vals = a.periods.map((p) => [p.evidence.current.mean, p.without_detectors.mean, p.with_detectors.mean]);
+  const { step, max } = niceMax(Math.max(...vals.flat(), 1)), gw = (W - L - R) / n, bw = Math.min(30, gw / 4.2), gap = 4, y = (v) => T + (H - T - B) * (1 - v / max);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart of average vehicles waiting for each part of the day, under today's timing, the timer change and smart timing. The table below has the same figures.">`;
+  for (let k = 0; k <= 4; k++) { const v = step * k; o += `<line class="axis" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v % 1 ? v.toFixed(1) : v}</text>`; }
+  vals.forEach((g, i) => {
+    const x0 = L + i * gw + (gw - (3 * bw + 2 * gap)) / 2;
+    g.forEach((v, k) => {
+      const x = x0 + k * (bw + gap), h = Math.max(1, y(0) - y(v));
+      o += `<rect class="bar-${["current", "timer", "sensors"][k]}" x="${x}" y="${y(v)}" width="${bw}" height="${h}" rx="3"><title>${["Today's timing", "Timer change", "Smart timing"][k]}: ${v.toFixed(1)} vehicles waiting</title></rect>`;
+      if (n <= 5) o += `<text class="val" x="${x + bw / 2}" y="${y(v) - 4}" text-anchor="middle">${v < 10 ? v.toFixed(1) : Math.round(v)}</text>`;
+    });
+    const name = a.periods[i].label.length > 14 ? a.periods[i].label.slice(0, 13) + "…" : a.periods[i].label;
+    o += `<text class="cat" x="${L + i * gw + gw / 2}" y="${H - B + 20}" text-anchor="middle">${name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text>`;
+  });
+  return o + "</svg>";
 }
 function renderDay(r) {
-  const a = r.advice, root = $("#dayresult"), s = a.summary;
-  const less = (v) => (Math.round(v) === 0 ? "no change" : v < 0 ? `${Math.round(-v)}% less waiting` : `${Math.round(v)}% more waiting`);
+  const a = r.advice, root = $("#dayresult"), s = a.summary, phases = phaseList();
   const changed = a.periods.filter((p) => p.without_detectors.choice !== "current").length, nd = s.change_without_detectors_pct, wd = s.change_with_detectors_pct;
-  const cards = a.periods.map((p) => {
+  const sensorsHelp = wd < nd - 5;
+  const rows = a.periods.map((p) => {
     const t = p.without_detectors, d = p.with_detectors, keep = t.choice === "current";
-    const sensors = d.choice === t.choice ? `<span class="muted">Sensors would not help more here.</span>`
-      : d.choice === "rule" ? `<b>${less(d.change_pct)}</b> with smart timing, which gives green to the road with more vehicles waiting.` : "";
-    return `<div class="pcard"><div class="phead"><div><b class="pname"></b><small class="phrs"></small></div>
-      <span class="badge ${keep ? "flat" : "good"}">${keep ? "already fine" : less(t.change_pct)}</span></div>
-      <div class="opt"><span class="optlabel">Change the timer</span>
-        ${keep ? "<p>Keep today's timing.</p>" : `<p>Set the greens to <b>${p.retimed.green_seconds.map(Math.round).join(" / ")}</b> seconds (a ${p.retimed.cycle_seconds} s round).</p>${greenBar(p)}`}</div>
-      <div class="opt sens"><span class="optlabel">With vehicle sensors</span><p>${sensors}</p></div></div>`;
+    const timer = keep ? `<span class="cell-title">Keep today's timing</span><small>already fine for this traffic</small>`
+      : `<span class="cell-title">Set greens to ${p.retimed.green_seconds.map(Math.round).join(" / ")} s</span><small>a ${p.retimed.cycle_seconds} s round</small>${greenBar(p)}`;
+    const sens = d.choice === t.choice ? `<span class="muted">Same as the timer change</span>` : `<span class="cell-title">Smart timing</span> ${pillFor(d.change_pct)}<small>green goes to the road with more vehicles waiting</small>`;
+    return `<tr><td><span class="cell-title"></span><small class="hrs"></small></td><td class="n">${fmt(total(p))}</td><td>${timer}</td><td>${keep ? '<span class="pill flat">no change</span>' : pillFor(t.change_pct)}</td><td>${sens}</td></tr>`;
   }).join("");
-  root.innerHTML = `<div class="dayres">
-    <div class="resulthead"><h2>What to do</h2>
-      <p class="headline"></p></div>
-    <div class="stats"><div><b>${changed} of ${a.periods.length}</b><span>parts of the day to change</span></div>
-      <div><b>${Math.round(-nd)}%</b><span>less waiting over the day, timer only</span></div>
-      <div><b>${Math.round(-wd)}%</b><span>less waiting over the day, with sensors</span></div></div>
-    <div class="pgrid">${cards}</div>
-    <p class="hint">Green times are in the order <b>${phaseList().map((p) => p.label).join(" / ")}</b>. Every green is at least 15 seconds so pedestrians have time to cross. "Less waiting" is the drop in average vehicles waiting compared with today's timing, in the same simulated traffic. This is advice from a simulation: have an engineer check it, try it on site, and measure the real effect.</p>
-    <a class="cta linkbtn" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a></div>`;
-  $(".headline", root).textContent = changed === 0 ? "Your current timing is already fine for this traffic in every part of the day."
-    : `Change the timing in ${changed} of ${a.periods.length} parts of the day. Just a new timer gives about ${Math.round(-nd)}% less waiting over the day` + (wd < nd - 5 ? `, and about ${Math.round(-wd)}% with vehicle sensors.` : ".");
-  $$(".pcard", root).forEach((c, i) => { $(".pname", c).textContent = a.periods[i].label; $(".phrs", c).textContent = a.periods[i].hours ? " · " + a.periods[i].hours : ""; });
-  root.hidden = false; renderImpactForm(r, a);
+  const minGreen = a.min_green || 15;
+  root.innerHTML = `<div class="page-actions"><button class="ghost" id="editDay">← Change the inputs</button><a class="ghost" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a></div>
+    <div class="tabs" role="tablist" aria-label="Results"><button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="true">Recommendations</button><button role="tab" id="t-imp" aria-controls="p-imp" aria-selected="false" tabindex="-1">Did it work?</button></div>
+    <div role="tabpanel" id="p-rec" aria-labelledby="t-rec">
+      <p class="result-lead" id="resultlead"></p>
+      <div class="tiles">
+        <div class="tile"><span class="tile-label">Parts of the day to change</span><span class="tile-value">${changed} of ${a.periods.length}</span><span class="tile-sub">${changed ? "the rest are already fine" : "today's timing is fine everywhere"}</span></div>
+        <div class="tile"><span class="tile-label">Less waiting over the day</span><span class="tile-value">${Math.round(-nd)}%</span><span class="tile-sub">by changing the timer only</span></div>
+        <div class="tile"><span class="tile-label">With vehicle sensors</span><span class="tile-value">${Math.round(-wd)}%</span><span class="tile-sub">${sensorsHelp ? "smart timing where it clearly helps" : "about the same as the timer change"}</span></div>
+      </div>
+      <div class="results-grid">
+        <div class="card chart-card"><div class="card-head"><h3>Vehicles waiting, by part of the day</h3><div class="legend"><span><i style="background:var(--data-current)"></i>Today's timing</span><span><i style="background:var(--data-timer)"></i>Timer change</span><span><i style="background:var(--data-sensors)"></i>Smart timing</span></div></div>${waitChart(a)}<p class="hint">Average vehicles waiting in the simulation. Lower is better.</p></div>
+        <div class="card"><h3>Before you apply it</h3><ul class="checklist">
+          <li><span aria-hidden="true">✓</span><span><b>How sure:</b> ${a.confidence}, ${a.episodes} test runs per option.</span></li>
+          <li><span aria-hidden="true">✓</span><span><b>Pedestrians:</b> every green is at least ${minGreen} s so people can cross. Crossings themselves are not modelled.</span></li>
+          <li><span aria-hidden="true">✓</span><span><b>Order of greens:</b> ${phases.map((p) => p.label).join(" / ")}.</span></li>
+          <li><span aria-hidden="true">✓</span><span><b>Check it:</b> have an engineer review it and try it on site, then use “Did it work?” to compare.</span></li></ul></div>
+      </div>
+      <div class="card table-card"><h3>Recommended timing</h3><div class="table-wrap"><table><thead><tr><th scope="col">Part of the day</th><th scope="col" class="n">Vehicles / hour</th><th scope="col">Change the timer</th><th scope="col">Less waiting</th><th scope="col">With vehicle sensors</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    </div>
+    <div role="tabpanel" id="p-imp" aria-labelledby="t-imp" hidden></div>`;
+  $("#resultlead").innerHTML = changed === 0 ? "<b>Your current timing is already fine</b> for this traffic in every part of the day."
+    : `<b>Change the timing in ${changed} of ${a.periods.length} parts of the day.</b> A new timer alone gives about ${Math.round(-nd)}% less waiting over the day` + (sensorsHelp ? `, and about ${Math.round(-wd)}% with vehicle sensors.` : ".");
+  $$("tbody tr", $("#p-rec")).forEach((tr, i) => { $(".cell-title", tr).textContent = a.periods[i].label; $(".hrs", tr).textContent = a.periods[i].hours || ""; });
+  $("#editDay").addEventListener("click", () => { root.hidden = true; $("#dayform").hidden = false; $("#step5 .page-header h1").textContent = "Plan the day"; $("#step5 .page-header p").textContent = "Traffic changes through the day, so one timing is rarely right all day. Answer a few questions and get a recommended timing for each part of the day."; paneTo(3); });
+  const tabs = $$('[role=tab]', root), show = (k) => tabs.forEach((t, i) => { const on = i === k; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; $("#" + t.getAttribute("aria-controls")).hidden = !on; });
+  tabs.forEach((t, i) => { t.addEventListener("click", () => show(i)); t.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const k = (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length; show(k); tabs[k].focus(); } }); });
+  renderImpactForm($("#p-imp"), r, a);
+  root.hidden = false; window.scrollTo({ top: 0 });
+  $("#step5 .page-header h1").textContent = "Your recommendations"; $("#step5 .page-header p").textContent = "Tested on simulated traffic for each part of the day. Use the second tab to check, after you apply it, whether it worked.";
 }
-function renderImpactForm(r, a) {
-  const holder = $("#dayresult"), card = el("div", { className: "card impactcard" });
-  card.innerHTML = `<h3>After you have applied it: did it work?</h3>
-    <p class="hint">Come back here once the new timing has been running for a few days. Count the vehicles stopped at a red on all four roads together, every few minutes, at the same hours before and after the change. At least 5 counts each time (10 or more is better), for each part of the day you changed. Separate the numbers with commas.</p>
-    <div class="seg" id="appliedwhat" role="group" aria-label="What did you apply?"><button data-v="without_detectors" class="on">I changed the timer only</button><button data-v="with_detectors">I used smart timing with sensors</button></div>
-    <div class="dayscroll"><table class="daytable" id="impacttable"><thead><tr><th>Part of the day</th><th>Counts before the change</th><th>Counts after the change</th><th>Vehicles per hour after, all roads <small>(optional)</small></th></tr></thead><tbody></tbody></table></div>
-    <div class="row dayrow"><button class="cta" id="checkImpact">Check against the prediction</button><span class="hint" id="impacterr"></span></div>
+function renderImpactForm(panel, r, a) {
+  panel.innerHTML = `<p class="hint impact-help">Come back here once the new timing has been running for a few days. Every few minutes, count the vehicles stopped at a red on all four roads together, at the same hours before and after the change. Take at least 5 counts each time (10 or more is better) for each part of the day you changed, and separate the numbers with commas.</p>
+    <div class="card"><div class="card-head"><h3>What did you apply?</h3><div class="seg" id="appliedwhat" role="group" aria-label="What did you apply?"><button data-v="without_detectors" class="on">The timer change only</button><button data-v="with_detectors">Smart timing with sensors</button></div></div>
+      <div class="table-wrap"><table class="impact-grid" id="impacttable"><thead><tr><th scope="col">Part of the day</th><th scope="col">Counts before the change</th><th scope="col">Counts after the change</th><th scope="col">Vehicles / hour after <small>(optional)</small></th></tr></thead><tbody></tbody></table></div>
+      <div class="actions-row"><button class="cta" id="checkImpact">Check against the prediction</button><span class="field-error" id="impacterr" role="alert"></span></div></div>
     <div id="impactresult" hidden></div>`;
-  holder.append(card);
   let applied = "without_detectors";
   const fill = () => {
-    const body = $("#impacttable tbody", card); body.innerHTML = "";
+    const body = $("#impacttable tbody", panel); body.innerHTML = "";
     a.periods.filter((p) => p[applied].choice !== "current").forEach((p) => {
       const tr = el("tr");
-      tr.innerHTML = `<td><b></b><br><small></small></td><td><input data-l="before" placeholder="e.g. 14, 11, 16, 9, 13" aria-label="Counts before"></td><td><input data-l="after" placeholder="e.g. 6, 8, 5, 7, 6" aria-label="Counts after"></td><td><input type="number" min="0" data-l="total" aria-label="Vehicles per hour after"></td>`;
-      $("b", tr).textContent = p.label; $("small", tr).textContent = `predicted ${Math.round(p[applied].change_pct)}%`; tr.dataset.label = p.label;
+      tr.innerHTML = `<td><span class="cell-title"></span><small></small></td><td><input data-l="before" placeholder="14, 11, 16, 9, 13" aria-label="Counts before"></td><td><input data-l="after" placeholder="6, 8, 5, 7, 6" aria-label="Counts after"></td><td><input type="number" min="0" data-l="total" aria-label="Vehicles per hour after"></td>`;
+      $(".cell-title", tr).textContent = p.label; $("small", tr).textContent = `predicted ${lessText(p[applied].change_pct)} waiting`; tr.dataset.label = p.label;
       body.append(tr);
     });
-    if (!body.children.length) body.innerHTML = `<tr><td colspan="4">The plan says to keep today's timing everywhere, so there is nothing to check.</td></tr>`;
+    if (!body.children.length) body.innerHTML = `<tr><td colspan="4"><div class="empty"><h3>Nothing to check here</h3><p>The plan says to keep today's timing in every part of the day.</p></div></td></tr>`;
   };
   fill();
-  $("#appliedwhat", card).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; applied = b.dataset.v; $$("#appliedwhat button", card).forEach((x) => x.classList.toggle("on", x === b)); fill(); });
-  $("#checkImpact", card).addEventListener("click", async () => {
-    const periods = $$("#impacttable tbody tr[data-label]", card).map((tr) => ({ label: tr.dataset.label, applied, before: $('[data-l="before"]', tr).value, after: $('[data-l="after"]', tr).value, total_vehicles_per_hour_after: +$('[data-l="total"]', tr).value || 0 }));
-    $("#impacterr", card).textContent = "";
-    try { renderImpact(card, await api(`/api/day/${state.dayId}/impact`, { body: { periods } })); }
-    catch (e) { $("#impacterr", card).textContent = e.message; }
+  $("#appliedwhat", panel).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; applied = b.dataset.v; $$("#appliedwhat button", panel).forEach((x) => x.classList.toggle("on", x === b)); fill(); });
+  $("#checkImpact", panel).addEventListener("click", async () => {
+    const periods = $$("#impacttable tbody tr[data-label]", panel).map((tr) => ({ label: tr.dataset.label, applied, before: $('[data-l="before"]', tr).value, after: $('[data-l="after"]', tr).value, total_vehicles_per_hour_after: +$('[data-l="total"]', tr).value || 0 }));
+    $("#impacterr", panel).textContent = "";
+    try { renderImpact(panel, await api(`/api/day/${state.dayId}/impact`, { body: { periods } })); }
+    catch (e) { $("#impacterr", panel).textContent = "⚠ " + e.message; }
   });
 }
-function renderImpact(card, res) {
-  const box = $("#impactresult", card), rows = res.periods.map((p) => `<tr><td><b></b></td><td class="n">${p.predicted_change_pct === undefined ? "—" : Math.round(p.predicted_change_pct) + "%"}</td><td class="n">${p.observed_change_pct === undefined ? "—" : Math.round(p.observed_change_pct) + "%"}</td><td>${res.texts[p.outcome]}</td></tr>`).join("");
-  box.innerHTML = `<p class="headline"></p><div class="dayscroll"><table class="daytable"><thead><tr><th>Part of the day</th><th class="n">Predicted</th><th class="n">Counted</th><th>What it means</th></tr></thead><tbody>${rows}</tbody></table></div><a class="ghost linkbtn" href="${res.report_url}" target="_blank" rel="noopener">Open the impact report</a>`;
-  $(".headline", box).textContent = res.headline; $$("tbody tr", box).forEach((tr, i) => { $("b", tr).textContent = res.periods[i].label; });
+function renderImpact(panel, res) {
+  const box = $("#impactresult", panel), pill = (o) => `<span class="pill ${["matches"].includes(o) ? "good" : o === "less_than_predicted" ? "warn" : o === "worse" ? "bad" : "flat"}">${res.texts[o]}</span>`;
+  const rows = res.periods.map((p) => `<tr><td class="cell-title"></td><td class="n">${p.predicted_change_pct === undefined ? "–" : lessText(p.predicted_change_pct)}</td><td class="n">${p.observed_change_pct === undefined ? "–" : lessText(p.observed_change_pct)}</td><td>${pill(p.outcome)}</td></tr>`).join("");
+  box.innerHTML = `<div class="card table-card section"><h3>Did it work?</h3><p class="result-lead" style="padding:0 var(--space-6)"></p><div class="table-wrap"><table><thead><tr><th scope="col">Part of the day</th><th scope="col" class="n">Predicted</th><th scope="col" class="n">Counted</th><th scope="col">What it means</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="actions-row"><a class="ghost" href="${res.report_url}" target="_blank" rel="noopener">Open the impact report</a></div>`;
+  $(".result-lead", box).textContent = res.headline; $$("tbody .cell-title", box).forEach((c, i) => { c.textContent = res.periods[i].label; });
   box.hidden = false;
 }
 

@@ -8,61 +8,61 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<header class="top">
+<div class="app">
+<aside class="sidebar">
   <div class="brand">
-    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4" fill="#12202e"/><circle cx="12" cy="7" r="2.2" fill="#c0392b"/><circle cx="12" cy="12" r="2.2" fill="#e0a100"/><circle cx="12" cy="17" r="2.2" fill="#1e9e5a"/></svg>
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4" fill="#0f172a"/><circle cx="12" cy="7" r="2.2" fill="#dc2626"/><circle cx="12" cy="12" r="2.2" fill="#eab308"/><circle cx="12" cy="17" r="2.2" fill="#16a34a"/></svg>
     <span>Signal Studio</span>
   </div>
-  <nav class="steps" id="steps" aria-label="Main">
-    <button data-nav="0" class="on">Home</button>
-    <button data-nav="5">Plan the day</button>
-    <button data-nav="1">Live demo</button>
+  <nav class="nav" id="steps" aria-label="Main">
+    <button class="nav-item" data-nav="0" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
+    <button class="nav-item" data-nav="5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Plan the day</button>
+    <button class="nav-item" data-nav="1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Live demo</button>
   </nav>
-</header>
-<div class="substeps" id="substeps" hidden>
-  <div class="subinner" aria-label="Live demo steps">
+  <div class="subnav" id="substeps" hidden aria-label="Live demo steps">
     <button data-step="1" class="on"><b>1</b> Traffic</button>
     <button data-step="2" disabled><b>2</b> Watch it run</button>
     <button data-step="3" disabled><b>3</b> Is it really better?</button>
     <button data-step="4" disabled><b>4</b> Train an agent <small>(optional)</small></button>
   </div>
-</div>
+  <p class="side-note">Advice from a simulation. An engineer should review it before anything changes at a junction.</p>
+</aside>
 
 <main>
-  <!-- 1 ─ traffic -->
+  <!-- 0 ─ home -->
   <section id="step0" class="step show">
-    <div class="hero">
-      <div class="herotext">
-        <p class="eyebrow">Traffic-light timing advisor</p>
-        <h1>Better timing for your junction, for every hour of the day</h1>
-        <p class="lead">Tell Signal Studio how many vehicles use your junction and how its lights work today. It tests other timings on a computer model of that junction and shows which one makes vehicles wait less.</p>
-        <div class="heroactions">
-          <button class="cta" id="choosePlan">Plan the day <span aria-hidden="true">→</span></button>
-          <button class="ghost big" id="chooseLive">Watch a live demo</button>
-        </div>
-        <p class="hint">Takes about 3 minutes. Advice for an engineer or traffic police officer to review; it never controls a real signal.</p>
-      </div>
-      <div class="heroart" aria-hidden="true">
-        <svg viewBox="0 0 360 300" role="img">
-          <rect width="360" height="300" rx="18" fill="#eef1ee"/>
-          <rect x="0" y="118" width="360" height="64" fill="#6b7378"/><rect x="148" y="0" width="64" height="300" fill="#6b7378"/>
-          <g stroke="#fff" stroke-width="2" stroke-dasharray="9 8" opacity=".85"><line x1="0" y1="150" x2="148" y2="150"/><line x1="212" y1="150" x2="360" y2="150"/><line x1="180" y1="0" x2="180" y2="118"/><line x1="180" y1="182" x2="180" y2="300"/></g>
-          <g><rect x="160" y="40" width="9" height="20" rx="3" fill="#2a78d6"/><rect x="192" y="66" width="9" height="20" rx="3" fill="#e8891d"/><rect x="164" y="214" width="10" height="22" rx="3" fill="#7a4fd1"/><rect x="70" y="124" width="22" height="9" rx="3" fill="#e8891d"/><rect x="104" y="160" width="22" height="10" rx="3" fill="#2a78d6"/><rect x="260" y="126" width="22" height="10" rx="3" fill="#2f9e9e"/></g>
-          <g><rect x="106" y="86" width="20" height="46" rx="8" fill="#12202e"/><circle cx="116" cy="97" r="4.5" fill="#c0392b"/><circle cx="116" cy="109" r="4.5" fill="#3a3f2f"/><circle cx="116" cy="121" r="4.5" fill="#3a3f2f"/></g>
-          <g><rect x="234" y="168" width="20" height="46" rx="8" fill="#12202e"/><circle cx="244" cy="179" r="4.5" fill="#3a3f2f"/><circle cx="244" cy="191" r="4.5" fill="#3a3f2f"/><circle cx="244" cy="203" r="4.5" fill="#1e9e5a"/></g>
-        </svg>
-      </div>
+    <header class="page-header">
+      <h1>Better timing for your junction</h1>
+      <p>Tell Signal Studio how many vehicles use your junction and how its lights work today. It tests other timings on a computer model and shows which one makes vehicles wait less.</p>
+    </header>
+    <div class="start-grid">
+      <button class="start primary" id="choosePlan">
+        <h2>Plan the day</h2>
+        <p>Enter the traffic for each part of the day (night, morning rush, midday, evening rush) and get a recommended timing for each part.</p>
+        <span class="go">Start, about 3 minutes →</span>
+      </button>
+      <button class="start" id="chooseLive">
+        <h2>Watch a live demo</h2>
+        <p>See your current timing and a smarter timing handle the same traffic, side by side, on one busy junction.</p>
+        <span class="go">Open the demo →</span>
+      </button>
     </div>
-    <div class="steps3">
-      <div class="card s3"><span class="n3">1</span><h3>Describe the junction</h3><p>How many seconds of green each road gets today, and how many vehicles arrive per hour in each part of the day.</p></div>
-      <div class="card s3"><span class="n3">2</span><h3>It tests the options</h3><p>Your current timing, a re-timed version and a smart timing that favours the road with more vehicles waiting, all on the same simulated traffic.</p></div>
-      <div class="card s3"><span class="n3">3</span><h3>You get advice</h3><p>Which option waited less, by how much, and the new green times to set. Afterwards you can check whether it worked.</p></div>
+    <div class="section">
+      <h2>How it works</h2>
+      <ol class="how">
+        <li><b>Describe the junction</b><span>Seconds of green each road gets today, and vehicles per hour in each part of the day.</span></li>
+        <li><b>It tests the options</b><span>Your current timing, a re-timed version, and a smart timing that favours the road with more vehicles waiting. All see the same simulated traffic.</span></li>
+        <li><b>You get advice</b><span>Which option waited less, by how much, and the green times to set. Afterwards you can check whether it worked.</span></li>
+      </ol>
     </div>
-    <div class="proof card">
-      <div><b>32 of 32</b><span>re-timed periods beat today's timing on traffic the advisor had not seen</span></div>
-      <div><b>39%</b><span>less waiting by changing the timer alone</span></div>
-      <div><b>56%</b><span>less waiting with vehicle sensors</span></div>
-      <p class="hint">Simulation results against a 40 s-per-road timing with every green at least 15 s (<code>docs/results_day_plan.md</code>). A real junction may differ.</p>
+    <div class="section">
+      <h2>How well does it work?</h2>
+      <div class="tiles">
+        <div class="tile"><span class="tile-label">Re-timed periods that beat today's timing</span><span class="tile-value">32 of 32</span><span class="tile-sub">on simulated traffic the advisor had not seen</span></div>
+        <div class="tile"><span class="tile-label">Less waiting, timer change only</span><span class="tile-value">39%</span><span class="tile-sub">no vehicle sensors needed</span></div>
+        <div class="tile"><span class="tile-label">Less waiting, with vehicle sensors</span><span class="tile-value">56%</span><span class="tile-sub">smart timing where it clearly helps</span></div>
+      </div>
+      <p class="hint" style="margin-top:var(--space-3)">Simulation results against a 40 s-per-road timing, with every green at least 15 s so pedestrians can cross (<code>docs/results_day_plan.md</code>). A real junction may differ.</p>
     </div>
   </section>
 
@@ -192,51 +192,92 @@
     <div id="trainresult" hidden></div>
   </section>
 
-  <!-- 5 ─ day plan -->
+  <!-- 5 ─ plan the day -->
   <section id="step5" class="step">
-    <div class="intro">
+    <header class="page-header">
       <h1>Plan the day</h1>
-      <p class="lead">Traffic changes through the day, so one timing is rarely right all day. Answer two questions about your junction, then get a recommended timing for each part of the day.</p>
-    </div>
-    <div class="daygrid">
-      <div class="daymain">
-        <div class="card daycard">
-          <h3><span class="num1">1</span> How do the lights work today?</h3>
-          <div class="seg" id="daylayout" role="group" aria-label="How the lights run">
-            <button data-v="one_road_at_a_time">One road at a time</button><button data-v="pairs">Opposite roads together</button>
+      <p>Traffic changes through the day, so one timing is rarely right all day. Answer a few questions and get a recommended timing for each part of the day.</p>
+    </header>
+
+    <div id="dayform">
+      <ol class="stepper" id="daystepper" aria-label="Progress">
+        <li data-s="1"><span class="dot">1</span><span class="lbl">Your junction</span></li>
+        <li data-s="2"><span class="dot">2</span><span class="lbl">Traffic through the day</span></li>
+        <li data-s="3"><span class="dot">3</span><span class="lbl">Review and run</span></li>
+      </ol>
+
+      <div class="pane" data-pane="1">
+        <div class="form-grid">
+          <div class="card">
+            <div class="form-col">
+              <fieldset>
+                <legend>How do the lights work today?</legend>
+                <div class="seg" id="daylayout" role="group" aria-label="How the lights run">
+                  <button data-v="one_road_at_a_time">One road at a time</button><button data-v="pairs">Opposite roads together</button>
+                </div>
+                <p class="hint" id="daylayouthint"></p>
+              </fieldset>
+              <fieldset>
+                <legend>Seconds of green each road gets now</legend>
+                <div class="greens" id="daygreens"></div>
+                <p class="field-error" id="greenerr" role="alert" hidden></p>
+              </fieldset>
+            </div>
           </div>
-          <p class="hint" id="daylayouthint"></p>
-          <h4>Seconds of green each road gets now</h4>
-          <div class="greens" id="daygreens"></div>
-          <p class="hint" id="daycycle"></p>
+          <div class="card round">
+            <h3>Your current round</h3>
+            <div class="round-bar" id="roundbar" role="img" aria-label="Green time for each road in one round of the lights"></div>
+            <div class="facts"><div><b id="roundsecs">–</b><span>seconds for one full round</span></div><div><b id="redsecs">–</b><span>a road waits on red</span></div></div>
+            <p class="hint">Each coloured block is one road's green; grey blocks are the 3 seconds of yellow between roads.</p>
+          </div>
         </div>
-        <div class="card daycard">
-          <div class="cardhead"><h3><span class="num1">2</span> How many vehicles arrive per hour?</h3>
-            <div class="presets"><button id="dayDefault">Typical weekday</button><button id="dayClear" class="ghost">Start over</button></div></div>
-          <div class="dayscroll"><table class="daytable" id="daytable"><thead><tr><th>Part of the day</th><th>Hours</th><th>East</th><th>North</th><th>West</th><th>South</th><th></th></tr></thead><tbody></tbody></table></div>
-          <p class="hint">Vehicles per hour on each road. Hours are optional; they let longer periods count for more in the day total. For scale, in the live demo a quiet junction is about 60 vehicles per hour per road and one near capacity is about 425.</p>
-          <div class="row dayrow"><button class="ghost" id="dayAdd">+ Add a part of the day</button><span class="hint" id="dayerr"></span></div>
-        </div>
+        <div class="actions-row"><button class="cta" data-next>Next: traffic <span aria-hidden="true">→</span></button></div>
       </div>
-      <aside class="dayside">
-        <div class="card glance"><h3>Your day at a glance</h3><div id="glance"></div><p class="hint">All roads together, vehicles per hour.</p></div>
-        <div class="card" id="daycfg">
-          <h3><span class="num1">3</span> How carefully should it test?</h3>
-          <div class="seg" id="dayruns" role="group"><button data-v="10">Quick <small>rough idea</small></button><button data-v="30" class="on">Standard <small>best</small></button><button data-v="100">Thorough <small>slow</small></button></div>
-          <p class="hint" id="daytime"></p>
-          <button class="cta wide" id="startDay">Get my recommendations</button>
-          <p class="hint">Each option is tested many times on different random traffic, so the answer is not down to luck.</p>
+
+      <div class="pane" data-pane="2" hidden>
+        <div class="card">
+          <div class="card-head"><h3>Vehicles per hour on each road</h3>
+            <div class="presets" style="margin:0"><button id="dayDefault">Fill in a typical weekday</button><button id="dayClear">Start over</button></div></div>
+          <div class="table-wrap"><table class="daytable" id="daytable"><thead><tr><th scope="col">Part of the day</th><th scope="col">Hours <small>(optional)</small></th><th scope="col">East</th><th scope="col">North</th><th scope="col">West</th><th scope="col">South</th><th scope="col">All roads</th><th scope="col"><span class="sr">Remove</span></th></tr></thead><tbody></tbody></table></div>
+          <p class="field-error" id="trafficerr" role="alert" hidden></p>
+          <p class="hint" style="margin-top:var(--space-3)">Hours let longer periods count for more in the day total. For scale, in the live demo a quiet junction is about 60 vehicles per hour per road and one near capacity is about 425.</p>
+          <div class="row dayrow" style="margin-bottom:0"><button class="ghost" id="dayAdd">+ Add a part of the day</button></div>
         </div>
-        <div class="card" id="dayprogress" hidden>
-          <h3>Testing the options…</h3>
-          <div class="bar"><i id="daybar"></i></div>
-          <p class="hint" id="daytext"></p>
+        <div class="actions-row"><button class="ghost big" data-back>← Back</button><button class="cta" data-next>Next: review <span aria-hidden="true">→</span></button></div>
+      </div>
+
+      <div class="pane" data-pane="3" hidden>
+        <div class="review">
+          <div class="card"><h3>Your junction</h3><dl class="summary" id="sumjunction"></dl></div>
+          <div class="card"><h3>Traffic</h3><dl class="summary" id="sumtraffic"></dl></div>
         </div>
-      </aside>
+        <div class="card" style="margin-top:var(--space-4)">
+          <h3>How carefully should it test?</h3>
+          <div class="depth" id="dayruns" role="radiogroup" aria-label="How carefully to test">
+            <label><input type="radio" name="depth" value="10"><b>Quick</b><span>A rough idea. 10 test runs per option.</span></label>
+            <label><input type="radio" name="depth" value="30" checked><b>Standard</b><span>Recommended. 30 test runs per option.</span></label>
+            <label><input type="radio" name="depth" value="100"><b>Thorough</b><span>Slowest, most reliable. 100 runs.</span></label>
+          </div>
+          <p class="hint" id="daytime" style="margin-top:var(--space-3)"></p>
+        </div>
+        <div class="actions-row"><button class="ghost big" data-back>← Back</button><button class="cta" id="startDay">Get my recommendations</button><span class="field-error" id="dayerr" role="alert"></span></div>
+      </div>
     </div>
+
+    <div id="dayrunning" hidden>
+      <div class="card" aria-live="polite">
+        <h3>Testing the options…</h3>
+        <div class="bar"><i id="daybar"></i></div>
+        <p class="hint" id="daytext">Starting…</p>
+      </div>
+      <div class="tiles section" aria-hidden="true"><div class="skel tile-s"></div><div class="skel tile-s"></div><div class="skel tile-s"></div></div>
+      <div class="card section" aria-hidden="true"><div class="skel line" style="width:40%;margin-bottom:var(--space-4)"></div><div class="skel row-s"></div><div class="skel row-s"></div><div class="skel row-s"></div></div>
+    </div>
+
     <div id="dayresult" hidden></div>
   </section>
 </main>
+</div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script src="/static/app.js"></script>
