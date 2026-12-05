@@ -529,7 +529,7 @@ async function startDay() {
       if (r.state === "done") renderDay(r); else toast("Something went wrong: " + (r.message || "unknown error").split("\n").pop(), 9000);
     }
   };
-  state.dayPoll = setInterval(tick, 2000); tick();
+  state.dayId = run.id; state.dayPoll = setInterval(tick, 2000); tick();
 }
 function dayWords(a) {
   const less = (v) => (Math.round(v) === 0 ? "no change" : v < 0 ? `${Math.round(-v)}% less waiting` : `${Math.round(v)}% more waiting`);
@@ -560,6 +560,42 @@ function renderDay(r) {
     : `Change the timing in ${changed} of ${a.periods.length} parts of the day. Over the whole day that means about ${Math.round(-nd)}% less waiting with just a new timer` + (wd < nd - 5 ? `, or about ${Math.round(-wd)}% less with vehicle sensors.` : ".");
   $$("tbody tr", root).forEach((tr, i) => { $("b", tr).textContent = a.periods[i].label; $("small", tr).textContent = a.periods[i].hours || ""; });
   root.hidden = false;
+  renderImpactForm(r, a);
+}
+function renderImpactForm(r, a) {
+  const holder = $("#dayresult"), card = el("div", { className: "card impactcard" });
+  card.innerHTML = `<h3>After you have applied it: did it work?</h3>
+    <p class="hint">Come back here once the new timing has been running for a few days. Count the vehicles stopped at a red on all four roads together, every few minutes, at the same hours before and after the change. At least 5 counts each time (10 or more is better), for each part of the day you changed. Separate the numbers with commas.</p>
+    <div class="seg" id="appliedwhat" role="group" aria-label="What did you apply?"><button data-v="without_detectors" class="on">I changed the timer only</button><button data-v="with_detectors">I used smart timing with sensors</button></div>
+    <div class="dayscroll"><table class="daytable" id="impacttable"><thead><tr><th>Part of the day</th><th>Counts before the change</th><th>Counts after the change</th><th>Vehicles per hour after, all roads <small>(optional)</small></th></tr></thead><tbody></tbody></table></div>
+    <div class="row dayrow"><button class="cta" id="checkImpact">Check against the prediction</button><span class="hint" id="impacterr"></span></div>
+    <div id="impactresult" hidden></div>`;
+  holder.append(card);
+  let applied = "without_detectors";
+  const fill = () => {
+    const body = $("#impacttable tbody", card); body.innerHTML = "";
+    a.periods.filter((p) => p[applied].choice !== "current").forEach((p) => {
+      const tr = el("tr");
+      tr.innerHTML = `<td><b></b><br><small></small></td><td><input data-l="before" placeholder="e.g. 14, 11, 16, 9, 13" aria-label="Counts before"></td><td><input data-l="after" placeholder="e.g. 6, 8, 5, 7, 6" aria-label="Counts after"></td><td><input type="number" min="0" data-l="total" aria-label="Vehicles per hour after"></td>`;
+      $("b", tr).textContent = p.label; $("small", tr).textContent = `predicted ${Math.round(p[applied].change_pct)}%`; tr.dataset.label = p.label;
+      body.append(tr);
+    });
+    if (!body.children.length) body.innerHTML = `<tr><td colspan="4">The plan says to keep today's timing everywhere, so there is nothing to check.</td></tr>`;
+  };
+  fill();
+  $("#appliedwhat", card).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; applied = b.dataset.v; $$("#appliedwhat button", card).forEach((x) => x.classList.toggle("on", x === b)); fill(); });
+  $("#checkImpact", card).addEventListener("click", async () => {
+    const periods = $$("#impacttable tbody tr[data-label]", card).map((tr) => ({ label: tr.dataset.label, applied, before: $('[data-l="before"]', tr).value, after: $('[data-l="after"]', tr).value, total_vehicles_per_hour_after: +$('[data-l="total"]', tr).value || 0 }));
+    $("#impacterr", card).textContent = "";
+    try { renderImpact(card, await api(`/api/day/${state.dayId}/impact`, { body: { periods } })); }
+    catch (e) { $("#impacterr", card).textContent = e.message; }
+  });
+}
+function renderImpact(card, res) {
+  const box = $("#impactresult", card), rows = res.periods.map((p) => `<tr><td><b></b></td><td class="n">${p.predicted_change_pct === undefined ? "—" : Math.round(p.predicted_change_pct) + "%"}</td><td class="n">${p.observed_change_pct === undefined ? "—" : Math.round(p.observed_change_pct) + "%"}</td><td>${res.texts[p.outcome]}</td></tr>`).join("");
+  box.innerHTML = `<p class="headline"></p><div class="dayscroll"><table class="daytable"><thead><tr><th>Part of the day</th><th class="n">Predicted</th><th class="n">Counted</th><th>What it means</th></tr></thead><tbody>${rows}</tbody></table></div><a class="ghost linkbtn" href="${res.report_url}" target="_blank" rel="noopener">Open the impact report</a>`;
+  $(".headline", box).textContent = res.headline; $$("tbody tr", box).forEach((tr, i) => { $("b", tr).textContent = res.periods[i].label; });
+  box.hidden = false;
 }
 
 /* ───────────── start ───────────── */

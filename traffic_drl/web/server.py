@@ -8,6 +8,7 @@
   GET  /api/evaluate/{id}/report.html
   POST /api/day                recommend a timing for each period of the day;     GET /api/day/{id}  poll / result
   GET  /api/day/{id}/report.html
+  POST /api/day/{id}/impact    after applying a plan: compare counted before/after changes with the predicted ones
   POST /api/train              start a training job;  GET /api/train/{id};  POST /api/train/{id}/cancel
 
 The front end (static/) talks only to this API. Bound to localhost by default: this is a single-user local tool,
@@ -74,6 +75,18 @@ class DayIn(BaseModel):
     mix_pct: dict = Field(default_factory=dict)
     turns_pct: dict = Field(default_factory=dict)
     episodes: int = 30
+
+
+class ImpactPeriod(BaseModel):
+    label: str
+    applied: str = "without_detectors"
+    before: str = ""                 # counts typed as text: "12, 9, 15 ..."
+    after: str = ""
+    total_vehicles_per_hour_after: float = 0      # optional: all four roads together, to check the traffic was like the plan's
+
+
+class ImpactIn(BaseModel):
+    periods: list[ImpactPeriod]
 
 
 class TrainIn(BaseModel):
@@ -326,6 +339,40 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "report not ready")
         return FileResponse(path, media_type="text/html",
                             headers={"Content-Disposition": 'inline; filename="day_timing_report.html"'})
+
+    @app.post("/api/day/{did}/impact")
+    def day_impact(did: str, body: ImpactIn):
+        from traffic_drl import impact, report
+
+        out = tj.workspace() / "web" / "days" / _safe(did) / "out"
+        if not (out / "day_advice.json").exists():
+            raise HTTPException(404, "that day plan is not finished")
+        advice = json.loads((out / "day_advice.json").read_text())
+        try:
+            entries = []
+            for p in body.periods:
+                if not p.before.strip() and not p.after.strip():
+                    continue                                    # period left empty: not measured
+                e = {"label": p.label, "applied": p.applied, "before": impact.parse_counts(p.before, f"{p.label} before"),
+                     "after": impact.parse_counts(p.after, f"{p.label} after")}
+                if p.total_vehicles_per_hour_after > 0:
+                    e["total_vehicles_per_hour_after"] = p.total_vehicles_per_hour_after
+                entries.append(e)
+            result = impact.assess(advice, {"periods": entries})
+        except impact.ImpactError as e:
+            return JSONResponse({"error": str(e)}, status_code=422)
+        report.write_impact_report(result, str(out / "impact_report.html"))
+        result["texts"] = impact.OUTCOME_TEXT
+        result["report_url"] = f"/api/day/{did}/impact_report.html"
+        return result
+
+    @app.get("/api/day/{did}/impact_report.html")
+    def day_impact_report(did: str):
+        path = tj.workspace() / "web" / "days" / _safe(did) / "out" / "impact_report.html"
+        if not path.exists():
+            raise HTTPException(404, "report not ready")
+        return FileResponse(path, media_type="text/html",
+                            headers={"Content-Disposition": 'inline; filename="impact_report.html"'})
 
     # -------------------------------------------------------------------- train
     @app.post("/api/train")

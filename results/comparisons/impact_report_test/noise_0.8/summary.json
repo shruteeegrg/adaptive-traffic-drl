@@ -1,0 +1,2139 @@
+{
+ "noise": 0.8,
+ "summary": {
+  "counts=5 case=applied": {
+   "cases": 35,
+   "matches": 3,
+   "no_change": 32
+  },
+  "counts=5 case=nothing": {
+   "cases": 35,
+   "less_than_predicted": 1,
+   "matches": 1,
+   "no_change": 33
+  },
+  "counts=5 case=bad": {
+   "cases": 35,
+   "no_change": 26,
+   "worse": 9
+  },
+  "counts=10 case=applied": {
+   "cases": 35,
+   "matches": 14,
+   "no_change": 21
+  },
+  "counts=10 case=nothing": {
+   "cases": 35,
+   "matches": 1,
+   "no_change": 33,
+   "worse": 1
+  },
+  "counts=10 case=bad": {
+   "cases": 35,
+   "no_change": 19,
+   "worse": 16
+  }
+ },
+ "rows": [
+  {
+   "day": "day00",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.48101316444886,
+   "observed": -73.50968850009241
+  },
+  {
+   "day": "day00",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -47.48101316444886,
+   "observed": 172.05621813927115
+  },
+  {
+   "day": "day00",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -47.48101316444886,
+   "observed": 68.99467869618441
+  },
+  {
+   "day": "day00",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.48101316444886,
+   "observed": -33.96582448532667
+  },
+  {
+   "day": "day00",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -47.48101316444886,
+   "observed": -22.381535837618877
+  },
+  {
+   "day": "day00",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -47.48101316444886,
+   "observed": 31.966693043802046
+  },
+  {
+   "day": "day00",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -58.36969113760174,
+   "observed": -77.07952796237743
+  },
+  {
+   "day": "day00",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -58.36969113760174,
+   "observed": -43.81626360357561
+  },
+  {
+   "day": "day00",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -58.36969113760174,
+   "observed": 216.03264973918397
+  },
+  {
+   "day": "day00",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -58.36969113760174,
+   "observed": -63.48910320841222
+  },
+  {
+   "day": "day00",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -58.36969113760174,
+   "observed": 61.662259944179745
+  },
+  {
+   "day": "day00",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -58.36969113760174,
+   "observed": 227.21916880704006
+  },
+  {
+   "day": "day00",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -89.20828875609068,
+   "observed": -86.69261114244351
+  },
+  {
+   "day": "day00",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -89.20828875609068,
+   "observed": 22.91466483828162
+  },
+  {
+   "day": "day00",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -89.20828875609068,
+   "observed": 977.370841278108
+  },
+  {
+   "day": "day00",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -89.20828875609068,
+   "observed": -90.53169836904019
+  },
+  {
+   "day": "day00",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -89.20828875609068,
+   "observed": -48.02451414270756
+  },
+  {
+   "day": "day00",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -89.20828875609068,
+   "observed": 1252.4510076775446
+  },
+  {
+   "day": "day00",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -50.48144853845397,
+   "observed": -67.50103854090493
+  },
+  {
+   "day": "day00",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -50.48144853845397,
+   "observed": 68.46728627432954
+  },
+  {
+   "day": "day00",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -50.48144853845397,
+   "observed": 19.31368256453686
+  },
+  {
+   "day": "day00",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -50.48144853845397,
+   "observed": -47.22425304159805
+  },
+  {
+   "day": "day00",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -50.48144853845397,
+   "observed": -27.844781704333194
+  },
+  {
+   "day": "day00",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -50.48144853845397,
+   "observed": 109.13547242486425
+  },
+  {
+   "day": "day01",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -63.668614458591854,
+   "observed": -81.48293965035506
+  },
+  {
+   "day": "day01",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -63.668614458591854,
+   "observed": -18.956040134291023
+  },
+  {
+   "day": "day01",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -63.668614458591854,
+   "observed": 152.16922264133873
+  },
+  {
+   "day": "day01",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -63.668614458591854,
+   "observed": -30.363481104009722
+  },
+  {
+   "day": "day01",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -63.668614458591854,
+   "observed": 29.693285470143834
+  },
+  {
+   "day": "day01",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -63.668614458591854,
+   "observed": 0.2558974524582861
+  },
+  {
+   "day": "day01",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -70.11305015913763,
+   "observed": -75.72956564434772
+  },
+  {
+   "day": "day01",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -70.11305015913763,
+   "observed": -60.413494549445375
+  },
+  {
+   "day": "day01",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -70.11305015913763,
+   "observed": 369.2979508557319
+  },
+  {
+   "day": "day01",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -70.11305015913763,
+   "observed": -73.76112113918877
+  },
+  {
+   "day": "day01",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -70.11305015913763,
+   "observed": -6.991029621679105
+  },
+  {
+   "day": "day01",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -70.11305015913763,
+   "observed": 273.36835151673324
+  },
+  {
+   "day": "day01",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.259011497380584,
+   "observed": -1.5545162803793806
+  },
+  {
+   "day": "day01",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.259011497380584,
+   "observed": -20.89657274364966
+  },
+  {
+   "day": "day01",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -51.259011497380584,
+   "observed": 130.15692698406355
+  },
+  {
+   "day": "day01",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.259011497380584,
+   "observed": -19.785333494040835
+  },
+  {
+   "day": "day01",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.259011497380584,
+   "observed": -48.21598065687601
+  },
+  {
+   "day": "day01",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -51.259011497380584,
+   "observed": 229.04516466001397
+  },
+  {
+   "day": "day01",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.55067478018199,
+   "observed": -56.57158524600344
+  },
+  {
+   "day": "day01",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -47.55067478018199,
+   "observed": -28.765083289232223
+  },
+  {
+   "day": "day01",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -47.55067478018199,
+   "observed": -6.158418817004801
+  },
+  {
+   "day": "day01",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.55067478018199,
+   "observed": -21.269819175976487
+  },
+  {
+   "day": "day01",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "matches",
+   "predicted": -47.55067478018199,
+   "observed": -61.96133430390815
+  },
+  {
+   "day": "day01",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -47.55067478018199,
+   "observed": 174.29594608565313
+  },
+  {
+   "day": "day02",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -52.540451458793406,
+   "observed": -64.64477479155612
+  },
+  {
+   "day": "day02",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -52.540451458793406,
+   "observed": -4.0355053080804595
+  },
+  {
+   "day": "day02",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -52.540451458793406,
+   "observed": 172.8958677572419
+  },
+  {
+   "day": "day02",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -52.540451458793406,
+   "observed": -60.16597039523276
+  },
+  {
+   "day": "day02",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -52.540451458793406,
+   "observed": 18.870720328175214
+  },
+  {
+   "day": "day02",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -52.540451458793406,
+   "observed": -6.643909657934704
+  },
+  {
+   "day": "day02",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.86361795269325,
+   "observed": -66.349453609593
+  },
+  {
+   "day": "day02",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.86361795269325,
+   "observed": -8.776145845340332
+  },
+  {
+   "day": "day02",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -51.86361795269325,
+   "observed": 191.53933475730616
+  },
+  {
+   "day": "day02",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.86361795269325,
+   "observed": -60.52280818928618
+  },
+  {
+   "day": "day02",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.86361795269325,
+   "observed": -0.397347127367142
+  },
+  {
+   "day": "day02",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -51.86361795269325,
+   "observed": 267.6997368520121
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -73.85585905304582,
+   "observed": -78.95579418311641
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -73.85585905304582,
+   "observed": 36.46883086415468
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -73.85585905304582,
+   "observed": 164.08621428303184
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -73.85585905304582,
+   "observed": -79.39569204494614
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -73.85585905304582,
+   "observed": 25.097389918565582
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -73.85585905304582,
+   "observed": 161.8430857024323
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -78.3767309148437,
+   "observed": -85.43587213337993
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -78.3767309148437,
+   "observed": -22.67067077967071
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -78.3767309148437,
+   "observed": 613.7677948007846
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -78.3767309148437,
+   "observed": -75.28801774468047
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -78.3767309148437,
+   "observed": -17.25481427305595
+  },
+  {
+   "day": "day02",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -78.3767309148437,
+   "observed": 214.76657247579533
+  },
+  {
+   "day": "day02",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -48.69176852898418,
+   "observed": -75.64379083693942
+  },
+  {
+   "day": "day02",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.69176852898418,
+   "observed": 17.219897910728832
+  },
+  {
+   "day": "day02",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -48.69176852898418,
+   "observed": 101.72575920529621
+  },
+  {
+   "day": "day02",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -48.69176852898418,
+   "observed": 3.505616611989171
+  },
+  {
+   "day": "day02",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.69176852898418,
+   "observed": -47.77392669718875
+  },
+  {
+   "day": "day02",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -48.69176852898418,
+   "observed": 223.47085802548537
+  },
+  {
+   "day": "day03",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -56.53850007268268,
+   "observed": 21.797050318404104
+  },
+  {
+   "day": "day03",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "matches",
+   "predicted": -56.53850007268268,
+   "observed": -57.95507455368167
+  },
+  {
+   "day": "day03",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -56.53850007268268,
+   "observed": 244.78471668174888
+  },
+  {
+   "day": "day03",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -56.53850007268268,
+   "observed": -68.24907086829406
+  },
+  {
+   "day": "day03",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -56.53850007268268,
+   "observed": 64.46882953636438
+  },
+  {
+   "day": "day03",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -56.53850007268268,
+   "observed": 128.22858724398733
+  },
+  {
+   "day": "day03",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -46.24340134425428,
+   "observed": -63.9061998223786
+  },
+  {
+   "day": "day03",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -46.24340134425428,
+   "observed": -29.811898870693646
+  },
+  {
+   "day": "day03",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -46.24340134425428,
+   "observed": 202.84065319815178
+  },
+  {
+   "day": "day03",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -46.24340134425428,
+   "observed": -15.534201475869528
+  },
+  {
+   "day": "day03",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -46.24340134425428,
+   "observed": 32.93972409776336
+  },
+  {
+   "day": "day03",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -46.24340134425428,
+   "observed": 78.0434354469541
+  },
+  {
+   "day": "day03",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -83.36022566606349,
+   "observed": -88.89628676143077
+  },
+  {
+   "day": "day03",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -83.36022566606349,
+   "observed": 27.59833137467104
+  },
+  {
+   "day": "day03",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -83.36022566606349,
+   "observed": 625.75577790548
+  },
+  {
+   "day": "day03",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -83.36022566606349,
+   "observed": -88.53982027703628
+  },
+  {
+   "day": "day03",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -83.36022566606349,
+   "observed": 24.982210957266748
+  },
+  {
+   "day": "day03",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -83.36022566606349,
+   "observed": 362.0530579759896
+  },
+  {
+   "day": "day03",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -48.8287825019454,
+   "observed": -57.15375599675325
+  },
+  {
+   "day": "day03",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.8287825019454,
+   "observed": -65.3164104962516
+  },
+  {
+   "day": "day03",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -48.8287825019454,
+   "observed": 509.62917403554513
+  },
+  {
+   "day": "day03",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -48.8287825019454,
+   "observed": -24.33466010448557
+  },
+  {
+   "day": "day03",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.8287825019454,
+   "observed": 16.355903561188555
+  },
+  {
+   "day": "day03",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -48.8287825019454,
+   "observed": 221.57371415094036
+  },
+  {
+   "day": "day04",
+   "period": "Night",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -74.66814519434996,
+   "observed": -80.55664323295716
+  },
+  {
+   "day": "day04",
+   "period": "Night",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "less_than_predicted",
+   "predicted": -74.66814519434996,
+   "observed": -55.86600765049605
+  },
+  {
+   "day": "day04",
+   "period": "Night",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -74.66814519434996,
+   "observed": 245.36890682455203
+  },
+  {
+   "day": "day04",
+   "period": "Night",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -74.66814519434996,
+   "observed": -79.75458612451638
+  },
+  {
+   "day": "day04",
+   "period": "Night",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "worse",
+   "predicted": -74.66814519434996,
+   "observed": 113.07957243972048
+  },
+  {
+   "day": "day04",
+   "period": "Night",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -74.66814519434996,
+   "observed": 295.0622610708912
+  },
+  {
+   "day": "day04",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -52.54663649431421,
+   "observed": -47.847667039797244
+  },
+  {
+   "day": "day04",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -52.54663649431421,
+   "observed": 127.2168081985575
+  },
+  {
+   "day": "day04",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -52.54663649431421,
+   "observed": 912.2896677825701
+  },
+  {
+   "day": "day04",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -52.54663649431421,
+   "observed": -57.87345668518806
+  },
+  {
+   "day": "day04",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -52.54663649431421,
+   "observed": 59.149635347162196
+  },
+  {
+   "day": "day04",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -52.54663649431421,
+   "observed": 88.18723379480052
+  },
+  {
+   "day": "day04",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -46.10173285195878,
+   "observed": -5.610023055472363
+  },
+  {
+   "day": "day04",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -46.10173285195878,
+   "observed": -8.414826022745421
+  },
+  {
+   "day": "day04",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -46.10173285195878,
+   "observed": 83.33979637435965
+  },
+  {
+   "day": "day04",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -46.10173285195878,
+   "observed": -6.02736700366416
+  },
+  {
+   "day": "day04",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -46.10173285195878,
+   "observed": 22.828998259570444
+  },
+  {
+   "day": "day04",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -46.10173285195878,
+   "observed": 68.41861883438224
+  },
+  {
+   "day": "day04",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -50.44368050515224,
+   "observed": 2.802377683073788
+  },
+  {
+   "day": "day04",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -50.44368050515224,
+   "observed": 115.56526763143741
+  },
+  {
+   "day": "day04",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -50.44368050515224,
+   "observed": 290.35284133785865
+  },
+  {
+   "day": "day04",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -50.44368050515224,
+   "observed": -20.134196402861107
+  },
+  {
+   "day": "day04",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -50.44368050515224,
+   "observed": 33.144678912671544
+  },
+  {
+   "day": "day04",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -50.44368050515224,
+   "observed": 338.308260525508
+  },
+  {
+   "day": "day05",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -50.236288702706275,
+   "observed": -53.453775766918895
+  },
+  {
+   "day": "day05",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -50.236288702706275,
+   "observed": 88.65488111921594
+  },
+  {
+   "day": "day05",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -50.236288702706275,
+   "observed": 291.8766608888578
+  },
+  {
+   "day": "day05",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -50.236288702706275,
+   "observed": -33.226524179645494
+  },
+  {
+   "day": "day05",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -50.236288702706275,
+   "observed": 80.19835931246458
+  },
+  {
+   "day": "day05",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -50.236288702706275,
+   "observed": 100.2499010000382
+  },
+  {
+   "day": "day05",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.32718334042105,
+   "observed": 9.720259039046807
+  },
+  {
+   "day": "day05",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -47.32718334042105,
+   "observed": 40.70677699902316
+  },
+  {
+   "day": "day05",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -47.32718334042105,
+   "observed": 39.486114090842065
+  },
+  {
+   "day": "day05",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.32718334042105,
+   "observed": -33.538798891572426
+  },
+  {
+   "day": "day05",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -47.32718334042105,
+   "observed": -16.100708603996083
+  },
+  {
+   "day": "day05",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -47.32718334042105,
+   "observed": 41.435847894622746
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -31.024422955250493,
+   "observed": -47.99980076866308
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -31.024422955250493,
+   "observed": -9.238495029548014
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -31.024422955250493,
+   "observed": -14.862203726165585
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -31.024422955250493,
+   "observed": -25.66781799931864
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -31.024422955250493,
+   "observed": -13.29558442935381
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -31.024422955250493,
+   "observed": -13.586152102590427
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -45.36126573314277,
+   "observed": -64.1256425432756
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -45.36126573314277,
+   "observed": 5.802629385072539
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -45.36126573314277,
+   "observed": 285.3494727829003
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -45.36126573314277,
+   "observed": -33.60339932627275
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -45.36126573314277,
+   "observed": -14.928448861990839
+  },
+  {
+   "day": "day05",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -45.36126573314277,
+   "observed": 111.88567607102846
+  },
+  {
+   "day": "day05",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -82.68445378656659,
+   "observed": 2.387214366308152
+  },
+  {
+   "day": "day05",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -82.68445378656659,
+   "observed": -36.29214296028303
+  },
+  {
+   "day": "day05",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -82.68445378656659,
+   "observed": 548.5313245186452
+  },
+  {
+   "day": "day05",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -82.68445378656659,
+   "observed": -86.21016310327003
+  },
+  {
+   "day": "day05",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -82.68445378656659,
+   "observed": -66.67807250955808
+  },
+  {
+   "day": "day05",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -82.68445378656659,
+   "observed": 701.9291783168109
+  },
+  {
+   "day": "day06",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.26206646867673,
+   "observed": -21.91049308397806
+  },
+  {
+   "day": "day06",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -47.26206646867673,
+   "observed": 288.30823243671205
+  },
+  {
+   "day": "day06",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -47.26206646867673,
+   "observed": 209.11348038721496
+  },
+  {
+   "day": "day06",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -47.26206646867673,
+   "observed": -63.953219258997116
+  },
+  {
+   "day": "day06",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -47.26206646867673,
+   "observed": 10.404671953200463
+  },
+  {
+   "day": "day06",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -47.26206646867673,
+   "observed": -32.68585972116117
+  },
+  {
+   "day": "day06",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -90.4550564073292,
+   "observed": -92.88521813310254
+  },
+  {
+   "day": "day06",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -90.4550564073292,
+   "observed": -24.280820332059644
+  },
+  {
+   "day": "day06",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -90.4550564073292,
+   "observed": 777.7625711530619
+  },
+  {
+   "day": "day06",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -90.4550564073292,
+   "observed": -90.57917447078809
+  },
+  {
+   "day": "day06",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -90.4550564073292,
+   "observed": 2.4988854828904907
+  },
+  {
+   "day": "day06",
+   "period": "Morning",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -90.4550564073292,
+   "observed": 1269.2179764405657
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -29.5325060444995,
+   "observed": -1.2240417600831706
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -29.5325060444995,
+   "observed": 90.74730996680162
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -29.5325060444995,
+   "observed": 26.538443774071972
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -29.5325060444995,
+   "observed": -36.545170400709644
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -29.5325060444995,
+   "observed": 51.3684554594806
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -29.5325060444995,
+   "observed": 25.48331602596366
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.02533391197625,
+   "observed": -33.36261020910231
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.02533391197625,
+   "observed": -29.146458864463025
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -51.02533391197625,
+   "observed": 46.56959710936285
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.02533391197625,
+   "observed": -40.348014779992106
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.02533391197625,
+   "observed": 78.54321690593163
+  },
+  {
+   "day": "day06",
+   "period": "Evening",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -51.02533391197625,
+   "observed": 31.531212118368707
+  },
+  {
+   "day": "day07",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.43830536636838,
+   "observed": -44.90572226628694
+  },
+  {
+   "day": "day07",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.43830536636838,
+   "observed": -37.84686056116765
+  },
+  {
+   "day": "day07",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -51.43830536636838,
+   "observed": 6.289045726123674
+  },
+  {
+   "day": "day07",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -51.43830536636838,
+   "observed": -60.993854781239065
+  },
+  {
+   "day": "day07",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -51.43830536636838,
+   "observed": 7.644974585636622
+  },
+  {
+   "day": "day07",
+   "period": "Night",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -51.43830536636838,
+   "observed": 218.1306236203641
+  },
+  {
+   "day": "day07",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -48.568120853169816,
+   "observed": -13.68796265352189
+  },
+  {
+   "day": "day07",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.568120853169816,
+   "observed": 26.690291626083447
+  },
+  {
+   "day": "day07",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -48.568120853169816,
+   "observed": 182.6030533705675
+  },
+  {
+   "day": "day07",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -48.568120853169816,
+   "observed": -61.98747064470528
+  },
+  {
+   "day": "day07",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.568120853169816,
+   "observed": -24.43830790811114
+  },
+  {
+   "day": "day07",
+   "period": "Morning",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -48.568120853169816,
+   "observed": 80.47642476421363
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -61.481008800335246,
+   "observed": -82.1599463960357
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -61.481008800335246,
+   "observed": -15.135730052985213
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -61.481008800335246,
+   "observed": 342.94717327652313
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -61.481008800335246,
+   "observed": -68.90270770889937
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -61.481008800335246,
+   "observed": 66.62254665404988
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -61.481008800335246,
+   "observed": 128.91346149646972
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -69.03699344881402,
+   "observed": -62.53861686841741
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -69.03699344881402,
+   "observed": 7.191793302717088
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -69.03699344881402,
+   "observed": 57.087920041896375
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -69.03699344881402,
+   "observed": -24.474988260783814
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -69.03699344881402,
+   "observed": -44.13252232499627
+  },
+  {
+   "day": "day07",
+   "period": "Midday",
+   "option": "with_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "worse",
+   "predicted": -69.03699344881402,
+   "observed": 289.404096683766
+  },
+  {
+   "day": "day07",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "applied",
+   "outcome": "no_change",
+   "predicted": -48.54176772970496,
+   "observed": -18.456134085968557
+  },
+  {
+   "day": "day07",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.54176772970496,
+   "observed": -31.219581115420606
+  },
+  {
+   "day": "day07",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 5,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -48.54176772970496,
+   "observed": 19.764251353313337
+  },
+  {
+   "day": "day07",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "applied",
+   "outcome": "matches",
+   "predicted": -48.54176772970496,
+   "observed": -71.89977371756109
+  },
+  {
+   "day": "day07",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "nothing",
+   "outcome": "no_change",
+   "predicted": -48.54176772970496,
+   "observed": -35.25331763117701
+  },
+  {
+   "day": "day07",
+   "period": "Evening",
+   "option": "without_detectors",
+   "counts": 10,
+   "case": "bad",
+   "outcome": "no_change",
+   "predicted": -48.54176772970496,
+   "observed": 51.724223295101964
+  }
+ ]
+}
