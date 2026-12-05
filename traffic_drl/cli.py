@@ -124,6 +124,12 @@ def build_parser() -> argparse.ArgumentParser:
                         help="A DQN trained for THIS junction's demand, as another candidate (label must start with 'dqn')")
     advise.add_argument("--out-dir", default="advice", help="Where advice.json and the comparison files go")
 
+    imp = sub.add_parser("impact", help="After a day plan was applied: compare the counted before/after change with the predicted one")
+    imp.add_argument("--advice", required=True, help="day_advice.json written by advise-day")
+    imp.add_argument("--observed", required=True,
+                     help="YAML/JSON: periods: [{label, applied: without_detectors|with_detectors, before: [counts], after: [counts]}]")
+    imp.add_argument("--out", default="impact_report.html", help="Where the report goes (impact.json is written next to it)")
+
     day = sub.add_parser("advise-day", help="Recommend a timing for every period of a day (night, peaks, ...) from a day spec")
     day.add_argument("--spec", required=True, help="Day spec YAML (see traffic_drl.intake.build_day)")
     day.add_argument("--episodes", type=int, default=30, help="Test runs per option and period (default 30; under 30 is preliminary)")
@@ -457,6 +463,32 @@ def _intake(args) -> int:
     return 0
 
 
+def _impact(args) -> int:
+    import json
+
+    import yaml
+
+    from traffic_drl import impact, report
+
+    try:
+        with open(args.advice) as f:
+            advice = json.load(f)
+        with open(args.observed) as f:
+            observed = yaml.safe_load(f)
+        result = impact.assess(advice, observed)
+    except (OSError, ValueError, KeyError) as e:        # ImpactError is a ValueError
+        print(f"impact: {e}", file=sys.stderr)
+        return 2
+    path = report.write_impact_report(result, args.out)
+    with open(os.path.splitext(path)[0] + ".json", "w") as f:
+        json.dump(result, f, indent=2)
+    print(result["headline"])
+    for r in result["periods"]:
+        print(f"- {r['label']}: {impact.OUTCOME_TEXT[r['outcome']]}")
+    print(f"wrote {path}")
+    return 0
+
+
 def _advise_day(args) -> int:
     from traffic_drl import dayplan, intake, report
 
@@ -585,6 +617,8 @@ def main(argv=None) -> int:
         return _compare(args)
     elif args.command == "intake":
         return _intake(args)
+    elif args.command == "impact":
+        return _impact(args)
     elif args.command == "advise-day":
         return _advise_day(args)
     elif args.command == "advise":

@@ -48,6 +48,8 @@ For each period it tests the current plan, re-timed fixed plans (cycle 60 to 160
 density rule on the same traffic, and recommends one option without detectors (a fixed timetable) and one with detectors.
 It writes `day_advice.json` and `report.html`. Checked on 32 periods of random unseen days: every changed recommendation beat the current 40 s plan on fresh seeds and the claimed gains matched: -39% waiting without detectors and -56% with, with every green at least 15 s so pedestrians can cross (`docs/results_day_plan.md`; the 40 s baseline is a weak plan, so the size of the gain depends on the real current plan).
 
+After a plan has been applied, `traffic-drl impact --advice day_advice.json --observed counts.yaml` (or the box under the day result in Signal Studio) compares counted stopped vehicles before and after with the predicted change and says whether it worked, helped less than predicted, made no clear difference, or got worse. It rarely raises a false alarm but needs about 10 counts per period to catch most real improvements (`docs/results_impact_report.md`).
+
 ## Results at a glance
 
 The question: *when is a learned signal controller worth it against a simple, well-tuned rule?* All numbers are 100
