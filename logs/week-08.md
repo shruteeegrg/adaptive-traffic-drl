@@ -41,3 +41,4 @@
 - Checked on 32 random unseen periods: every changed recommendation beat the 40 s plan on fresh seeds (0 worse), claims matched (-53% without, -67% with detectors).
 - Caveats: the 40 s baseline is weak, and 25 of 28 re-timed plans have a green under 15 s (pedestrians not modelled). Next: pedestrian-safe minimum green.
 - Pedestrian-safe re-run (every green at least 15 s, now the default): still 0 worse, gains -39% without / -56% with detectors; this is the version to quote.
+- Impact report (`traffic-drl impact`, box under the day result): compares counted before/after change with the predicted one. Tested on simulated counts: no false improvements on clean counts, ~5% when nothing changed; with noisy counts it needs about 10 counts to catch most real gains.
