@@ -62,17 +62,22 @@ const num = (v, d = 1) => Number(v).toFixed(d);
 /* ───────────── navigation ───────────── */
 function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
-  $$("#steps button").forEach((b) => {
+  const demo = n >= 1 && n <= 4, home = n === 0, day = n === 5;
+  $$("#steps button").forEach((b) => b.classList.toggle("on", (+b.dataset.nav === 0 && home) || (+b.dataset.nav === 5 && day) || (+b.dataset.nav === 1 && demo)));
+  $("#substeps").hidden = !demo;
+  $$("#substeps button").forEach((b) => {
     const k = +b.dataset.step;
-    b.classList.toggle("on", k === n); b.disabled = k > state.unlocked && k > 0 && k !== 5;
+    b.classList.toggle("on", k === n); b.disabled = k > state.unlocked;
     b.classList.toggle("done", k < n && k <= state.unlocked);
   });
   window.scrollTo({ top: 0 });
   if (n === 4) syncTrainUI();
   if (n === 1) startJunction(); else stopJunction();
+  if (n === 5) renderDayRows();
 }
-function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#steps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked && +b.dataset.step > 0 && +b.dataset.step !== 5; }); }
-$("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) goStep(+b.dataset.step); });
+function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#substeps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
+$("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goStep(+b.dataset.nav); });
+$("#substeps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) goStep(+b.dataset.step); });
 
 /* ───────────── step 1: traffic ───────────── */
 function payload() {
@@ -314,7 +319,6 @@ function syncTrainUI() {
   if (!pairs) $("#tr-est").textContent = "Training your own agent is only available for the 'opposite roads together' layout so far. For one road at a time, the density rule is the recommendation.";
   else trainEstimate();
 }
-function goStepButtons() { $$("#steps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
 async function loadAgents(selectId) {
   const r = await api("/api/agents"); state.agents = r.agents;
   if (selectId) state.agentId = selectId;
@@ -488,7 +492,12 @@ function renderDayRows() {
     body.append(tr);
   });
   $("#dayAdd").disabled = state.day.length >= DAY_MAX;
-  dayEstimate();
+  renderGlance(); dayEstimate();
+}
+function renderGlance() {
+  const totals = state.day.map((p) => DAY_ORDER.reduce((s, a) => s + (+p.rates[a] || 0), 0)), top = Math.max(...totals, 100);
+  $("#glance").innerHTML = state.day.map((p, i) => `<div class="gl"><span class="gn"></span><span class="gb"><i style="width:${Math.max(2, 100 * totals[i] / top)}%"></i></span><b>${Math.round(totals[i])}</b></div>`).join("");
+  $$("#glance .gn").forEach((n, i) => { n.textContent = state.day[i].label || `Part ${i + 1}`; });
 }
 function dayEstimate() {
   const n = state.day.length, min = Math.max(1, Math.round((10 + (state.dayRuns * 3 + 6 * 4) * 1.7 * Math.ceil(n / 5)) / 60));
@@ -498,11 +507,11 @@ function bindDay() {
   $("#choosePlan").addEventListener("click", () => { goStep(5); renderDayRows(); });
   $("#chooseLive").addEventListener("click", () => goStep(1));
   $("#goDay").addEventListener("click", () => { goStep(5); renderDayRows(); });
-  $("#dayTab").addEventListener("click", renderDayRows);
   $("#daylayout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderDayJunction(); store.set({ t: state.t }); });
   $("#daytable").addEventListener("input", (e) => {
     const t = e.target, p = state.day[+t.dataset.i]; if (!p) return;
     if (t.dataset.f) p[t.dataset.f] = t.value; else if (t.dataset.r) p.rates[t.dataset.r] = Math.max(0, Math.min(1500, +t.value || 0));
+    renderGlance();
   });
   $("#daytable").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (b && state.day.length > 2) { state.day.splice(+b.dataset.del, 1); renderDayRows(); } });
   $("#dayAdd").addEventListener("click", () => { state.day.push({ label: `Part ${state.day.length + 1}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } }); renderDayRows(); });
@@ -531,36 +540,38 @@ async function startDay() {
   };
   state.dayId = run.id; state.dayPoll = setInterval(tick, 2000); tick();
 }
-function dayWords(a) {
-  const less = (v) => (Math.round(v) === 0 ? "no change" : v < 0 ? `${Math.round(-v)}% less waiting` : `${Math.round(v)}% more waiting`);
-  const gs = (g) => g.map((v) => Math.round(v)).join(" / ");
-  const what = (p, d) => d.choice === "current" ? "Keep today's timing"
-    : d.choice === "retimed" ? `Change the green times to <b>${gs(p.retimed.green_seconds)}</b> seconds`
-    : "Use smart timing: green goes to the road with more vehicles waiting";
-  return { less, what };
+const ROAD_COLORS = { east: "#2a78d6", north: "#1e9e5a", west: "#e0a100", south: "#7a4fd1" };
+function greenBar(p) {
+  const phases = phaseList(), g = p.retimed.green_seconds, total = g.reduce((a, b) => a + b, 0);
+  return `<div class="gbar" aria-label="Green time per road">${g.map((v, i) => `<i style="flex:${v};background:${ROAD_COLORS[phases[i].key] || "#8a8985"}" title="${phases[i].label} ${Math.round(v)} s"><span>${phases[i].label[0]} ${Math.round(v)}s</span></i>`).join("")}</div>`;
 }
 function renderDay(r) {
-  const a = r.advice, root = $("#dayresult"), { less, what } = dayWords(a), s = a.summary;
-  const order = phaseList().map((p) => p.label).join(" / ");
-  const rows = a.periods.map((p) => `<tr><td><b></b><br><small></small></td><td>${what(p, p.without_detectors)}</td><td class="n">${less(p.without_detectors.change_pct)}</td><td>${what(p, p.with_detectors)}</td><td class="n">${less(p.with_detectors.change_pct)}</td></tr>`).join("");
-  const changed = a.periods.filter((p) => p.without_detectors.choice !== "current").length;
-  root.innerHTML = `<div class="card dayres"><h3>What to do</h3>
-    <p class="headline"></p>
-    <p class="hint">Green times are in the order <b>${order}</b>. Every green is at least 15 seconds so pedestrians have time to cross.</p>
-    <div class="dayscroll"><table class="daytable"><thead><tr><th>Part of the day</th><th>If you only change the timer</th><th class="n">Result</th><th>If the junction has vehicle sensors</th><th class="n">Result</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <details class="how"><summary>What do these mean?</summary>
-      <p><b>Change the timer:</b> set different green times at different hours. This works on any signal controller and needs no sensors.</p>
-      <p><b>Smart timing:</b> needs sensors or cameras that count vehicles waiting. It adapts every few seconds, so it usually does best.</p>
-      <p><b>Result:</b> how many vehicles are waiting on average, compared with your current timing, in the same simulated traffic.</p></details>
-    <p class="hint">This is advice from a simulation. Have an engineer check it, try it on site, and measure the real effect.</p>
+  const a = r.advice, root = $("#dayresult"), s = a.summary;
+  const less = (v) => (Math.round(v) === 0 ? "no change" : v < 0 ? `${Math.round(-v)}% less waiting` : `${Math.round(v)}% more waiting`);
+  const changed = a.periods.filter((p) => p.without_detectors.choice !== "current").length, nd = s.change_without_detectors_pct, wd = s.change_with_detectors_pct;
+  const cards = a.periods.map((p) => {
+    const t = p.without_detectors, d = p.with_detectors, keep = t.choice === "current";
+    const sensors = d.choice === t.choice ? `<span class="muted">Sensors would not help more here.</span>`
+      : d.choice === "rule" ? `<b>${less(d.change_pct)}</b> with smart timing, which gives green to the road with more vehicles waiting.` : "";
+    return `<div class="pcard"><div class="phead"><div><b class="pname"></b><small class="phrs"></small></div>
+      <span class="badge ${keep ? "flat" : "good"}">${keep ? "already fine" : less(t.change_pct)}</span></div>
+      <div class="opt"><span class="optlabel">Change the timer</span>
+        ${keep ? "<p>Keep today's timing.</p>" : `<p>Set the greens to <b>${p.retimed.green_seconds.map(Math.round).join(" / ")}</b> seconds (a ${p.retimed.cycle_seconds} s round).</p>${greenBar(p)}`}</div>
+      <div class="opt sens"><span class="optlabel">With vehicle sensors</span><p>${sensors}</p></div></div>`;
+  }).join("");
+  root.innerHTML = `<div class="dayres">
+    <div class="resulthead"><h2>What to do</h2>
+      <p class="headline"></p></div>
+    <div class="stats"><div><b>${changed} of ${a.periods.length}</b><span>parts of the day to change</span></div>
+      <div><b>${Math.round(-nd)}%</b><span>less waiting over the day, timer only</span></div>
+      <div><b>${Math.round(-wd)}%</b><span>less waiting over the day, with sensors</span></div></div>
+    <div class="pgrid">${cards}</div>
+    <p class="hint">Green times are in the order <b>${phaseList().map((p) => p.label).join(" / ")}</b>. Every green is at least 15 seconds so pedestrians have time to cross. "Less waiting" is the drop in average vehicles waiting compared with today's timing, in the same simulated traffic. This is advice from a simulation: have an engineer check it, try it on site, and measure the real effect.</p>
     <a class="cta linkbtn" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a></div>`;
-  const nd = s.change_without_detectors_pct, wd = s.change_with_detectors_pct;
-  $(".headline", root).textContent = changed === 0
-    ? "Your current timing is already fine for this traffic in every part of the day."
-    : `Change the timing in ${changed} of ${a.periods.length} parts of the day. Over the whole day that means about ${Math.round(-nd)}% less waiting with just a new timer` + (wd < nd - 5 ? `, or about ${Math.round(-wd)}% less with vehicle sensors.` : ".");
-  $$("tbody tr", root).forEach((tr, i) => { $("b", tr).textContent = a.periods[i].label; $("small", tr).textContent = a.periods[i].hours || ""; });
-  root.hidden = false;
-  renderImpactForm(r, a);
+  $(".headline", root).textContent = changed === 0 ? "Your current timing is already fine for this traffic in every part of the day."
+    : `Change the timing in ${changed} of ${a.periods.length} parts of the day. Just a new timer gives about ${Math.round(-nd)}% less waiting over the day` + (wd < nd - 5 ? `, and about ${Math.round(-wd)}% with vehicle sensors.` : ".");
+  $$(".pcard", root).forEach((c, i) => { $(".pname", c).textContent = a.periods[i].label; $(".phrs", c).textContent = a.periods[i].hours ? " · " + a.periods[i].hours : ""; });
+  root.hidden = false; renderImpactForm(r, a);
 }
 function renderImpactForm(r, a) {
   const holder = $("#dayresult"), card = el("div", { className: "card impactcard" });
