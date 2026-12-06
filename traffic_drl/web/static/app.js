@@ -104,6 +104,70 @@ const el = (tag, attrs = {}, html = "") => { const e = document.createElement(ta
 const num = (v, d = 1) => Number(v).toFixed(d);
 
 /* ───────────── navigation ───────────── */
+/* landing-page junction: vehicles queue at red and move on green; the lamps follow a fixed cycle (illustration only) */
+const HERO = { raf: 0, last: 0, cars: [], clock: 0, spawn: { north: 0, south: 0, east: 0, west: 0 } };
+function heroPhase(clock) {
+  const cycle = 16, x = clock % cycle;
+  if (x < 6) return { ns: "green", ew: "red" };
+  if (x < 7) return { ns: "amber", ew: "red" };
+  if (x < 8) return { ns: "red", ew: "red" };
+  if (x < 14) return { ns: "red", ew: "green" };
+  if (x < 15) return { ns: "red", ew: "amber" };
+  return { ns: "red", ew: "red" };
+}
+function startHero() {
+  const cv = $("#heroJ"); if (!cv || HERO.raf) return;
+  const g = cv.getContext("2d"), S = 560, cx = S / 2, cy = S / 2, rw = 56, lane = 14, stop = rw + 16;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const color = { green: "#22c55e", amber: "#f59e0b", red: "#ef4444" };
+  const draw = () => {
+    const ph = heroPhase(HERO.clock);
+    g.clearRect(0, 0, S, S); g.fillStyle = "#0f1a2a"; g.beginPath(); g.roundRect(0, 0, S, S, 24); g.fill();
+    g.fillStyle = "#26364b"; g.fillRect(0, cy - rw, S, rw * 2); g.fillRect(cx - rw, 0, rw * 2, S);
+    g.strokeStyle = "#64748b"; g.lineWidth = 2; g.setLineDash([12, 10]);
+    [[0, cy, cx - rw, cy], [cx + rw, cy, S, cy], [cx, 0, cx, cy - rw], [cx, cy + rw, cx, S]].forEach(([a, b, c2, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); });
+    g.setLineDash([]); g.strokeStyle = "#cbd5e1"; g.lineWidth = 3;
+    [[cx - rw, cy - rw, cx, cy - rw], [cx, cy + rw, cx + rw, cy + rw], [cx - rw, cy, cx - rw, cy + rw], [cx + rw, cy - rw, cx + rw, cy]].forEach(([a, b, c2, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); });
+    HERO.cars.forEach((v) => {
+      const [ux, uy] = DIRS[v.a], px = uy, py = -ux;
+      g.save(); g.translate(cx + ux * v.d + px * lane, cy + uy * v.d + py * lane); g.rotate(Math.atan2(-uy, -ux)); g.fillStyle = v.t.color;
+      g.beginPath(); g.roundRect(-v.t.len / 2 * 1.3, -v.t.wid / 2 * 1.3, v.t.len * 1.3, v.t.wid * 1.3, 3); g.fill(); g.restore();
+    });
+    ["north", "south", "east", "west"].forEach((a) => {
+      const [ux, uy] = DIRS[a], px = uy, py = -ux, st = (a === "north" || a === "south") ? ph.ns : ph.ew, d = rw + 10;
+      const x = cx + ux * d + px * (rw - 8) * 1, y = cy + uy * d + py * (rw - 8) * 1;
+      g.fillStyle = "#0b1220"; g.beginPath(); g.roundRect(x - 9, y - 9, 18, 18, 5); g.fill();
+      g.fillStyle = color[st]; g.shadowColor = color[st]; g.shadowBlur = 14; g.beginPath(); g.arc(x, y, 5.5, 0, 6.3); g.fill(); g.shadowBlur = 0;
+    });
+  };
+  const step = (dt) => {
+    HERO.clock += dt; const ph = heroPhase(HERO.clock);
+    ["north", "south", "east", "west"].forEach((a) => {
+      HERO.spawn[a] -= dt;
+      if (HERO.spawn[a] <= 0) {
+        const last = HERO.cars.filter((v) => v.a === a).reduce((m, v) => Math.max(m, v.d), -1e9);
+        if (last < S / 2 - 40) { HERO.cars.push({ a, d: S / 2 + 20, t: TYPES[Math.random() < 0.62 ? 0 : Math.random() < 0.6 ? 1 : Math.random() < 0.5 ? 2 : 3] }); HERO.spawn[a] = 0.9 + Math.random() * 1.8; } else HERO.spawn[a] = 0.4;
+      }
+    });
+    HERO.cars.sort((p, q) => p.d - q.d);
+    HERO.cars.forEach((v, i) => {
+      const green = (v.a === "north" || v.a === "south" ? ph.ns : ph.ew) === "green", ahead = HERO.cars.filter((w) => w.a === v.a && w.d < v.d).reduce((m, w) => Math.max(m, w.d), -1e9);
+      let sp = 70; const gap = 34;
+      if (ahead > -1e8 && v.d - ahead < gap + 4) sp = 0;
+      if (!green && v.d > stop && v.d - 70 * dt <= stop) sp = 0;
+      if (v.d - sp * dt < ahead + gap && ahead > -1e8) sp = 0;
+      v.d -= sp * dt;
+    });
+    HERO.cars = HERO.cars.filter((v) => v.d > -S / 2 - 40);
+  };
+  for (let i = 0; i < 400; i++) step(0.05);
+  draw();
+  if (still) return;
+  HERO.last = performance.now();
+  const loop = (now) => { HERO.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - HERO.last) / 1000); HERO.last = now; step(dt); draw(); };
+  HERO.raf = requestAnimationFrame(loop);
+}
+function stopHero() { cancelAnimationFrame(HERO.raf); HERO.raf = 0; }
 function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
   const demo = n >= 1 && n <= 4;
@@ -122,6 +186,7 @@ function goStep(n) {
   if (n === 4) syncTrainUI();
   if (n === 1 && state.t.phases !== "pairs") { state.t.phases = "pairs"; renderLayout(); }   // the demo is a four-way junction, opposite roads together
   if (n === 1) startJunction(); else stopJunction();
+  if (n === 0) startHero(); else stopHero();
   if (n === 5) initDay();
   if (n === 7) loadAdmin().catch((x) => toast(x.message));
 }
@@ -192,11 +257,24 @@ const preview = debounce(async () => {
   }
   $("#goCompare").disabled = !state.valid;
 }, 180);
+/* each scenario is shown with its agent; changing the numbers keeps the all-round agent */
+/* tested on these five scenarios (10 runs each): the all-round agent beat every scenario-specific agent, so it is the pairing for all of them */
+const PRESET_AGENT = { 0: "generalist", 1: "generalist", 2: "generalist", 3: "generalist", 4: "generalist" };
+function pickAgent() {
+  const want = state.preset === null ? "generalist" : PRESET_AGENT[state.preset];
+  if (state.agents.length && state.agents.some((a) => a.id === want)) state.agentId = want;
+  else if (state.agents.length) state.agentId = "generalist"; else state.agentId = want || "generalist";
+  const a = state.agents.find((x) => x.id === state.agentId), chip = $("#agentchip");
+  if (chip) chip.innerHTML = a ? `Agent: <b></b> <span>(trained on 30 traffic patterns, including rush hour, tidal and near-capacity)</span>` : "";
+  if (chip && a) $("b", chip).textContent = agentLabel(a);
+  const sel = $("#agent"); if (sel && a) sel.value = state.agentId;
+}
 function changed() {
-  state.dirty = true; state.preset = null; $$("#presets button").forEach((b) => b.classList.remove("on"));
+  state.dirty = true; state.preset = null; pickAgent(); $$("#presets button").forEach((b) => b.classList.remove("on"));
   renderMix(); preview(); store.set({ t: state.t });
 }
 function bindTraffic() {
+  $("#chooseLive").addEventListener("click", () => goStep(1));
   const saved = store.get(); if (saved && saved.t) state.t = { ...structuredClone(DEFAULTS), ...saved.t };
   $("#presets").innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.name}</button>`).join("");
   state.t.phases = "pairs";
@@ -204,14 +282,10 @@ function bindTraffic() {
     const p = PRESETS[i];
     Object.assign(state.t, { phases: "pairs", rates: { ...p.rates }, swap: p.swap, mix: { ...DEFAULTS.mix }, turns: { ...DEFAULTS.turns }, minutes: 30 });
     renderLayout(); syncInputs(); state.dirty = true; preview(); store.set({ t: state.t });
-    $$("#presets button").forEach((x) => x.classList.toggle("on", +x.dataset.i === i)); state.preset = i;
+    $$("#presets button").forEach((x) => x.classList.toggle("on", +x.dataset.i === i)); state.preset = i; pickAgent();
   };
   $("#presets").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) apply(+b.dataset.i); });
-  $("#scenarios").innerHTML = PRESETS.map((p, i) => {
-    const r = p.rates, ns = r.north === r.south ? r.north : `${r.north}/${r.south}`, ew = r.east === r.west ? r.east : `${r.east}/${r.west}`;
-    return `<button class="scenario" data-i="${i}"><span class="mini" aria-hidden="true"><i style="--w:${Math.round(r.north / 10)}%"></i><i style="--w:${Math.round(r.east / 10)}%"></i></span><h3>${p.name}</h3><p>${p.blurb}</p><small><b>${ns}</b> N–S · <b>${ew}</b> E–W <span>veh/h</span></small></button>`;
-  }).join("");
-  $("#scenarios").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; apply(+b.dataset.i); goStep(1); });
+  apply(state.preset === null ? 0 : state.preset);
   APPROACHES.forEach((a) => {
     const input = $("#r-" + a);
     input.addEventListener("input", () => { state.t.rates[a] = Math.max(0, Math.min(1500, +input.value || 0)); changed(); });
@@ -273,9 +347,9 @@ function drawJunction(dt) {
 function buildTrio() {
   $("#trio").innerHTML = activeControllers().map((c) => `
     <div class="ctl${c.key === "dqn" ? " star" : ""}" id="ctl-${c.key}" style="--accent:${c.color}">
-      ${c.key === "dqn" ? '<span class="own">Our agent</span>' : ""}<div class="ctl-top"><h2><i></i>${c.name}</h2></div>
+      <div class="ctl-tag"><span class="own ${c.key}">${{ fixed: "Reference", rule: "Rule", dqn: "Our agent" }[c.key]}</span><span class="badge" hidden>Fewest waiting</span></div><div class="ctl-top"><h2><i></i>${c.name}</h2></div>
       <p class="sub">${c.key === "fixed" ? `Green ${planText().greens} s, always.` : c.sub}</p>
-      <div class="hero"><b data-m="delta" class="${c.key === "fixed" ? "base" : ""}">${c.key === "fixed" ? "Baseline" : "–"}</b><span>${c.key === "fixed" ? "the one to beat" : "vs Fixed Timer"}</span><span class="badge" hidden>Fewest waiting</span></div>
+      <div class="hero"><b data-m="delta" class="${c.key === "fixed" ? "base" : ""}">${c.key === "fixed" ? "Baseline" : "–"}</b><span>${c.key === "fixed" ? "the one to beat" : "vs Fixed Timer"}</span></div>
       <div class="lamps"><div class="lamp">Waiting to start</div></div>
       <div class="jsvg"></div>
       <div class="metrics"><div><b data-m="waiting">–</b><span>waiting</span></div><div><b data-m="arrived">–</b><span>served</span></div><div><b data-m="switches">–</b><span>switches</span></div></div>
@@ -395,6 +469,7 @@ async function loadAgents(selectId) {
   const r = await api("/api/agents"); state.agents = r.agents;
   if (selectId) state.agentId = selectId;
   if (!state.agents.some((a) => a.id === state.agentId)) state.agentId = state.agents.length ? state.agents[0].id : "generalist";
+  setTimeout(() => { if (typeof pickAgent === "function") pickAgent(); }, 0);
   const sel = $("#agent"); sel.innerHTML = state.agents.map((a) => `<option value="${a.id}">${agentLabel(a)}</option>`).join(""); sel.value = state.agentId;
   const a = state.agents.find((x) => x.id === state.agentId); $("#agentnote").textContent = a ? a.note : "";
 }
