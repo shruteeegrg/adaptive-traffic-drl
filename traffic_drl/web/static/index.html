@@ -39,7 +39,6 @@
   <nav class="nav" id="steps" aria-label="Main">
     <button class="nav-item" data-nav="0" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
     <button class="nav-item" data-nav="1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Live demo</button>
-    <button class="nav-item" data-nav="7" id="peopleNav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/></svg>People and roles</button>
   </nav>
   <div class="subnav" id="substeps" hidden aria-label="Live demo steps">
     <button data-step="1" class="on"><b>1</b> Traffic</button>
@@ -48,12 +47,16 @@
     <button data-step="4" disabled><b>4</b> Train an agent <small>(optional)</small></button>
     <p class="hint" id="subnavhint">Each step unlocks when the one before it is done.</p>
   </div>
-  <div class="account" id="account" hidden>
-    <p class="account-who"><b id="whoName"></b> <span class="pill flat" id="whoRole"></span></p>
-    <div class="account-actions"><button class="ghost" id="pwBtn">Change password</button><button class="ghost" id="signOut">Sign out</button></div>
+  <div class="sidebar-foot">
+    <nav class="nav" aria-label="Admin">
+      <button class="nav-item" data-nav="7" id="peopleNav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/></svg>People and roles</button>
+    </nav>
+    <div class="account" id="account" hidden>
+      <p class="account-who"><b id="whoName"></b> <span class="pill flat" id="whoRole"></span></p>
+      <button class="ghost" id="signOut">Sign out</button>
+    </div>
   </div>
   <div class="open-note" id="opennote" hidden><b>Sign-in is off.</b> Anyone who can open this page can use it, and approvals cannot be recorded. <button class="linkbtn" id="turnOn">Turn on sign-in</button></div>
-  <p class="side-note">Advice from a simulation. An engineer should review it before anything changes at a junction. <a href="#how-we-tested" data-goto="6">How we tested this</a></p>
 </aside>
 
 <main id="main" tabindex="-1">
