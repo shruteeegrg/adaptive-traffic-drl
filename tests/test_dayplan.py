@@ -167,3 +167,32 @@ def test_advise_day_end_to_end(tmp_path):
         assert p["without_detectors"]["choice"] in ("current", "retimed")
         assert p["with_detectors"]["choice"] in ("current", "retimed", "rule")
     assert (tmp_path / "out" / "day_advice.json").exists()
+
+
+@pytest.mark.parametrize("text,ok", [("07:00-10:00", True), ("22:00-06:00", True), ("00:00-24:00", True), ("5:30-9:15", True),
+                                     ("25:00-26:00", False), ("07:60-10:00", False), ("10:00-10:00", False), ("10:00-09:00", False),
+                                     ("24:30-02:00", False), ("banana", False), ("22-6", False)])
+def test_hours_must_be_real_times_of_day(text, ok):
+    assert (intake._hours(text) is not None) is ok
+
+
+def test_build_day_rejects_unusable_hours(tmp_path):
+    spec = {**DAY, "day": [{**DAY["day"][0], "hours": "25:00-26:00"}, DAY["day"][1]]}
+    with pytest.raises(intake.SpecError, match="not usable"):
+        intake.build_day(spec, tmp_path)
+
+
+def test_effective_rule_applies_the_pedestrian_floor_to_the_reported_rule():
+    r = dayplan.effective_rule("one_road_at_a_time", 15.0)
+    assert r["min"] == 15 and r["max"] == 90 and r["ratio"] == 4
+    assert dayplan.effective_rule("pairs", 15.0)["min"] == 15 and dayplan.effective_rule("pairs", 3.0)["min"] == 5
+
+
+def test_day_report_has_header_details_signoff_and_plain_wording():
+    adv = _advice()
+    adv["rule"] = dayplan.effective_rule(adv["layout"], 15.0)
+    adv["meta"] = {"title": "Tinkune junction", "prepared_by": "A. Sharma", "created": "2026-12-06"}
+    html = report.render_day_report(adv)
+    assert "Tinkune junction" in html and "A. Sharma" in html and "2026-12-06" in html and "Reviewed by" in html
+    assert "my_day" not in html and "p &lt; 0.05" not in html and 'scope="col"' in html
+    assert "at least 15 s" in html

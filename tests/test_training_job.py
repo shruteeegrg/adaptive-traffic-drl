@@ -93,7 +93,7 @@ def test_tiny_end_to_end_job(tmp_path):
     result = training_job.run_job(snap, str(job), config_path=_fast_config(tmp_path), episodes=2, seeds=[0, 1],
                                   final_eval_episodes=1, log=lambda *_: None)
     assert (job / "model.npz").exists() and result["chosen_seed"] in (0, 1) and len(result["seeds"]) == 2
-    assert set(result["reference_waiting"]) == {"fixed", "rule"} and "not a test result" in result["note"]
+    assert set(result["reference_waiting"]) == {"fixed", "rule"} and "not a fair test" in result["note"]
     status = training_job.read_status(str(job))
     assert status["state"] == "done" and status["episode"] == 2 and len(status["rewards"]) == 2
     # the chosen model loads and runs under the same config the app will use
