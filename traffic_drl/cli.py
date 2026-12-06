@@ -127,8 +127,17 @@ def build_parser() -> argparse.ArgumentParser:
     imp = sub.add_parser("impact", help="After a day plan was applied: compare the counted before/after change with the predicted one")
     imp.add_argument("--advice", required=True, help="day_advice.json written by advise-day")
     imp.add_argument("--observed", required=True,
-                     help="YAML/JSON: periods: [{label, applied: without_detectors|with_detectors, before: [counts], after: [counts]}]")
+                     help="YAML/JSON: periods: [{label, applied: without_detectors|with_detectors, before: [counts], after: [counts]}], "
+                          "or a spreadsheet (.xlsx, .csv) with the columns part of the day, before, after")
+    imp.add_argument("--applied", choices=("without_detectors", "with_detectors"), default="without_detectors",
+                     help="For a spreadsheet: what was applied in every part of the day (default: the timer change only)")
     imp.add_argument("--out", default="impact_report.html", help="Where the report goes (impact.json is written next to it)")
+
+    imt = sub.add_parser("import-traffic", help="Turn a spreadsheet of traffic per part of the day (.xlsx or .csv) into a day spec for advise-day")
+    imt.add_argument("--table", required=True, help="Columns: part of the day, hours (optional), east, north, west, south")
+    imt.add_argument("--name", required=True, help="Junction name for the spec (letters, digits, - and _)")
+    imt.add_argument("--phases", default="one_road_at_a_time", help="Signal layout (default one_road_at_a_time)")
+    imt.add_argument("--out", default="day_spec.yaml")
 
     day = sub.add_parser("advise-day", help="Recommend a timing for every period of a day (night, peaks, ...) from a day spec")
     day.add_argument("--spec", required=True, help="Day spec YAML (see traffic_drl.intake.build_day)")
@@ -475,10 +484,19 @@ def _impact(args) -> int:
     try:
         with open(args.advice) as f:
             advice = json.load(f)
-        with open(args.observed) as f:
-            observed = yaml.safe_load(f)
+        if args.observed.lower().endswith((".xlsx", ".csv", ".tsv")):
+            from traffic_drl import tabular
+
+            with open(args.observed, "rb") as f:
+                counts = tabular.parse_counts(tabular.read_table(f.read(), args.observed))
+            observed = {"periods": [{"label": k, "applied": args.applied, "before": v["before"], "after": v["after"],
+                                     **({"total_vehicles_per_hour_after": v["vph_after"]} if v["vph_after"] else {})}
+                                    for k, v in counts.items()]}
+        else:
+            with open(args.observed) as f:
+                observed = yaml.safe_load(f)
         result = impact.assess(advice, observed)
-    except (OSError, ValueError, KeyError) as e:        # ImpactError is a ValueError
+    except (OSError, ValueError, KeyError) as e:        # ImpactError and TableError are ValueErrors
         print(f"impact: {e}", file=sys.stderr)
         return 2
     path = report.write_impact_report(result, args.out)
@@ -488,6 +506,26 @@ def _impact(args) -> int:
     for r in result["periods"]:
         print(f"- {r['label']}: {impact.OUTCOME_TEXT[r['outcome']]}")
     print(f"wrote {path}")
+    return 0
+
+
+def _import_traffic(args) -> int:
+    import yaml
+
+    from traffic_drl import intake, tabular
+
+    try:
+        with open(args.table, "rb") as f:
+            parts = tabular.parse_traffic(tabular.read_table(f.read(), args.table), max_rate=intake.MAX_DEMAND)
+        spec = {"name": intake.check_name(args.name), "vehicle_mix": "mixed", "phases": args.phases,
+                "day": [{"label": p["label"], **({"hours": p["hours"]} if p["hours"] else {}), "demand": p["rates"]} for p in parts]}
+        intake.build_day(spec, os.path.join(os.path.dirname(os.path.abspath(args.out)), ".import_check"))
+    except (OSError, ValueError) as e:                 # TableError and SpecError are ValueErrors
+        print(f"import-traffic: {e}", file=sys.stderr)
+        return 2
+    with open(args.out, "w") as f:
+        yaml.safe_dump(spec, f, sort_keys=False)
+    print(f"wrote {args.out}: {len(parts)} parts of the day. next: traffic-drl advise-day --spec {args.out}")
     return 0
 
 
@@ -630,6 +668,8 @@ def main(argv=None) -> int:
         return _report(args)
     elif args.command == "train-job":
         return _train_job(args)
+    elif args.command == "import-traffic":
+        return _import_traffic(args)
     elif args.command == "serve":
         from traffic_drl.web.server import serve as run_server
 
