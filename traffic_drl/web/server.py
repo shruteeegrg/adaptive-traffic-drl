@@ -16,7 +16,9 @@ not a multi-tenant service (no accounts, no isolation between users).
 """
 
 import datetime
+import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -27,10 +29,11 @@ from pathlib import Path
 
 import yaml
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from traffic_drl import auth as authmod
 from traffic_drl import demo_core as core
 from traffic_drl import intake, layouts
 from traffic_drl import training_job as tj
@@ -121,6 +124,176 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="Signal Studio", docs_url=None, redoc_url=None, lifespan=lifespan)
     lock = threading.Lock()
+    auth = authmod.Auth(tj.workspace() / "auth")
+    if os.environ.get("TRAFFIC_DRL_AUTH", "").lower() == "required" and not auth.enabled():
+        raise RuntimeError("TRAFFIC_DRL_AUTH=required but there are no accounts yet. Create the first admin with: traffic-drl users add NAME --role admin")
+
+    # ------------------------------------------------------------- who may do what
+    COOKIE, CSRF_HEADER = "ss_session", "signal-studio"
+    LOOPBACK = ("127.0.0.1", "::1", "localhost", "testclient")
+
+    def needed_role(method: str, path: str):
+        """The lowest role that may make this request (None: anyone)."""
+        if not path.startswith("/api/") or path.startswith("/api/auth/"):
+            return None
+        if path.startswith("/api/admin/"):
+            return "admin"
+        if path.endswith("/approve") or path.endswith("/withdraw"):
+            return "engineer"
+        return "viewer" if method in ("GET", "HEAD") else "analyst"
+
+    def current_user(request: Request):
+        return auth.user_for(request.cookies.get(COOKIE, "")) if auth.enabled() else None
+
+    def deny(code: int, message: str, **extra):
+        return JSONResponse({"error": message, **extra}, status_code=code)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        path, method = request.url.path, request.method
+        need = needed_role(method, path)
+        if auth.enabled() and (need is not None or path.startswith("/api/auth/")):
+            user = current_user(request)
+            if need is not None:
+                if user is None:
+                    return deny(401, "Sign in first.", signin=True)
+                if user["must_change"]:
+                    return deny(403, "Choose a new password before you continue.", must_change=True)
+                if not authmod.allowed(user["role"], need):
+                    auth.log(user["username"], "refused", f"{method} {path}", role=user["role"])
+                    return deny(403, f"Your role ({user['role']}) may not do this. It needs {need} or higher.")
+            if method not in ("GET", "HEAD", "OPTIONS") and path.startswith("/api/") and request.cookies.get(COOKIE) \
+                    and request.headers.get("x-requested-with") != CSRF_HEADER:
+                return deny(403, "This request did not come from the Signal Studio page.")
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    def who(request: Request) -> str:
+        u = current_user(request)
+        return u["username"] if u else "open"
+
+    class LoginIn(BaseModel):
+        username: str = Field(max_length=60)
+        password: str = Field(max_length=200)
+
+    class NewUserIn(LoginIn):
+        role: str = "analyst"
+        name: str = Field(default="", max_length=60)
+
+    class PasswordIn(BaseModel):
+        old: str = Field(max_length=200)
+        new: str = Field(max_length=200)
+
+    class ResetIn(BaseModel):
+        password: str = Field(max_length=200)
+
+    class RoleIn(BaseModel):
+        role: str
+
+    class DisabledIn(BaseModel):
+        disabled: bool
+
+    class NoteIn(BaseModel):
+        note: str = Field(default="", max_length=300)
+
+    def start_session(request: Request, username: str, password: str, ip: str):
+        try:
+            token, user = auth.login(username, password, ip=ip)
+        except authmod.AuthError as e:
+            return deny(401, str(e))
+        res = JSONResponse({"user": user})
+        res.set_cookie(COOKIE, token, max_age=authmod.SESSION_MAX_SECONDS, httponly=True, samesite="strict",
+                       secure=request.url.scheme == "https", path="/")
+        return res
+
+    @app.get("/api/auth/me")
+    def auth_me(request: Request):
+        return {"enabled": auth.enabled(), "user": current_user(request), "roles": authmod.ROLE_TEXT}
+
+    @app.post("/api/auth/login")
+    def auth_login(body: LoginIn, request: Request):
+        return start_session(request, body.username, body.password, request.client.host if request.client else "")
+
+    @app.post("/api/auth/logout")
+    def auth_logout(request: Request):
+        auth.logout(request.cookies.get(COOKIE, ""))
+        res = JSONResponse({"ok": True})
+        res.delete_cookie(COOKIE, path="/")
+        return res
+
+    @app.post("/api/auth/setup")
+    def auth_setup(body: NewUserIn, request: Request):
+        """Turn sign-in on by creating the first account (an admin). Only while there are no accounts, and only from this computer."""
+        ip = request.client.host if request.client else ""
+        if auth.enabled():
+            return deny(409, "Sign-in is already on.")
+        if ip not in LOOPBACK:
+            return deny(403, "The first account can only be created on the computer that runs Signal Studio.")
+        try:
+            auth.add_user(body.username, body.password, "admin", body.name, must_change=False, by="setup")
+        except authmod.AuthError as e:
+            return deny(422, str(e))
+        return start_session(request, body.username, body.password, ip)
+
+    @app.post("/api/auth/password")
+    def auth_password(body: PasswordIn, request: Request):
+        user = current_user(request)
+        if user is None:
+            return deny(401, "Sign in first.", signin=True)
+        try:
+            auth.change_password(user["username"], body.old, body.new)
+        except authmod.AuthError as e:
+            return deny(422, str(e))
+        return {"ok": True}
+
+    def admin_call(fn, *args):
+        try:
+            return fn(*args)
+        except authmod.AuthError as e:
+            return deny(422, str(e))
+
+    @app.get("/api/admin/users")
+    def admin_users():
+        return {"users": auth.list_users(), "roles": authmod.ROLE_TEXT}
+
+    @app.post("/api/admin/users")
+    def admin_add(body: NewUserIn, request: Request):
+        r = admin_call(auth.add_user, body.username, body.password, body.role, body.name, True, who(request))
+        return r if isinstance(r, Response) else {"user": r}
+
+    @app.post("/api/admin/users/{name}/role")
+    def admin_role(name: str, body: RoleIn, request: Request):
+        r = admin_call(auth.set_role, name, body.role, who(request))
+        return r if isinstance(r, Response) else {"user": r}
+
+    @app.post("/api/admin/users/{name}/disabled")
+    def admin_disabled(name: str, body: DisabledIn, request: Request):
+        r = admin_call(auth.set_disabled, name, body.disabled, who(request))
+        return r if isinstance(r, Response) else {"user": r}
+
+    @app.post("/api/admin/users/{name}/password")
+    def admin_reset(name: str, body: ResetIn, request: Request):
+        r = admin_call(auth.reset_password, name, body.password, who(request))
+        return r if isinstance(r, Response) else {"user": r}
+
+    @app.get("/api/admin/activity")
+    def admin_activity():
+        return {"activity": auth.activity(300)}
+
+    def approval_file(did: str) -> Path:
+        return tj.workspace() / "web" / "days" / _safe(did) / "approval.json"
+
+    def read_approval(did: str):
+        try:
+            return json.loads(approval_file(did).read_text())
+        except (OSError, ValueError):
+            return None
+
     evals = {}       # evaluate id -> {"dir": Path, "proc": Popen, "episodes": int}
 
     def web_dir(*parts) -> Path:
@@ -292,7 +465,7 @@ def create_app() -> FastAPI:
     days = {}        # day id -> {"dir": Path, "proc": Popen, "periods": int, "episodes": int}
 
     @app.post("/api/day")
-    def day_start(d: DayIn):
+    def day_start(d: DayIn, request: Request):
         t = Traffic(phases=d.phases, current_green=d.current_green, mix_pct=d.mix_pct, turns_pct=d.turns_pct)
         first = {a: float((d.periods[0].rates if d.periods else {}).get(a, 0) or 0) for a in intake.APPROACHES}
         spec = _spec(t.model_copy(update={"rates": first}), "my_day")
@@ -307,6 +480,9 @@ def create_app() -> FastAPI:
             spec["day"].append(entry)
         did = uuid.uuid4().hex[:10]
         out = web_dir("days", did)
+        me = current_user(request)
+        if me and not d.prepared_by.strip():
+            d.prepared_by = me["name"]
         try:
             intake.build_day(spec, str(out / "check"))          # validate before starting the simulations
         except intake.SpecError as e:
@@ -318,6 +494,7 @@ def create_app() -> FastAPI:
                "--title", d.junction_name.strip()[:80], "--prepared-by", d.prepared_by.strip()[:80]]
         proc = subprocess.Popen(cmd, cwd=str(core.ROOT), stdout=open(out / "job.log", "w"), stderr=subprocess.STDOUT)
         days[did] = {"dir": out, "proc": proc, "periods": len(spec["day"]), "episodes": episodes}
+        auth.log(who(request), "plan_started", did, title=d.junction_name.strip()[:80])
         return {"id": did}
 
     def with_effective_rule(advice: dict) -> dict:
@@ -388,7 +565,8 @@ def create_app() -> FastAPI:
             found.append({"id": path.parent.parent.name, "title": meta.get("title") or "Untitled junction",
                           "prepared_by": meta.get("prepared_by", ""), "created": meta.get("created") or datetime.date.fromtimestamp(path.stat().st_mtime).isoformat(),
                           "parts": len(a.get("periods", [])), "confidence": a.get("confidence", ""),
-                          "headline": a.get("headline", ""), "_t": path.stat().st_mtime})
+                          "headline": a.get("headline", ""), "approval": (read_approval(path.parent.parent.name) or {}).get("status", ""),
+                          "_t": path.stat().st_mtime})
         found.sort(key=lambda x: x["_t"], reverse=True)
         return {"plans": [{k: v for k, v in f.items() if k != "_t"} for f in found[:20]]}
 
@@ -399,7 +577,7 @@ def create_app() -> FastAPI:
             advice = finished_day(did)               # the server was restarted since: the saved result is still there
             if advice is None:
                 raise HTTPException(404, "unknown day plan")
-            return {"state": "done", "advice": advice, "report_url": f"/api/day/{did}/report.html"}
+            return {"state": "done", "advice": advice, "report_url": f"/api/day/{did}/report.html", "approval": read_approval(did)}
         out = day["dir"] / "out"
         log = (day["dir"] / "job.log").read_text() if (day["dir"] / "job.log").exists() else ""
         code = day["proc"].poll()
@@ -408,7 +586,7 @@ def create_app() -> FastAPI:
             return {"state": "running", "finished": finished, "total": day["periods"], "episodes": day["episodes"]}
         if code == 0 and (out / "day_advice.json").exists():
             return {"state": "done", "advice": with_effective_rule(json.loads((out / "day_advice.json").read_text())),
-                    "report_url": f"/api/day/{did}/report.html"}
+                    "report_url": f"/api/day/{did}/report.html", "approval": read_approval(did)}
         return {"state": "failed", "message": "\n".join(log.strip().splitlines()[-6:])}
 
     @app.get("/api/day/{did}/report.html")
@@ -416,8 +594,37 @@ def create_app() -> FastAPI:
         path = tj.workspace() / "web" / "days" / _safe(did) / "out" / "report.html"
         if not path.exists():
             raise HTTPException(404, "report not ready")
-        return FileResponse(path, media_type="text/html",
-                            headers={"Content-Disposition": 'inline; filename="day_timing_report.html"'})
+        page = path.read_text(encoding="utf-8")
+        ap = read_approval(did)
+        if ap:
+            ok = ap["status"] == "approved"
+            note = f" Note: {html.escape(ap['note'])}" if ap.get("note") else ""
+            banner = (f'<p style="margin:0;padding:10px 16px;font:600 14px system-ui;color:#fff;background:{"#1e6b3a" if ok else "#8a4b00"}">'
+                      f'{"Approved" if ok else "Approval withdrawn"} by {html.escape(ap["name"])} ({html.escape(ap["role"])}) on {html.escape(ap["at"])}.{note}</p>')
+            page = page.replace("<body>", "<body>" + banner, 1) if "<body>" in page else banner + page
+        return HTMLResponse(page, headers={"Content-Disposition": 'inline; filename="day_timing_report.html"'})
+
+    def sign_off(did: str, request: Request, status: str, note: str):
+        user = current_user(request)
+        if user is None:
+            return deny(409, "Approval needs sign-in to be turned on, so that the approval shows who gave it. Run: traffic-drl users add NAME --role admin")
+        if finished_day(_safe(did)) is None:
+            raise HTTPException(404, "that day plan is not finished")
+        if status == "withdrawn" and (read_approval(did) or {}).get("status") != "approved":
+            return deny(409, "This plan is not approved, so there is nothing to withdraw.")
+        record = {"status": status, "by": user["username"], "name": user["name"], "role": user["role"],
+                  "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "note": note.strip()}
+        approval_file(did).write_text(json.dumps(record, indent=2))
+        auth.log(user["username"], "plan_" + ("approved" if status == "approved" else "approval_withdrawn"), did, note=note.strip())
+        return {"approval": record}
+
+    @app.post("/api/day/{did}/approve")
+    def day_approve(did: str, body: NoteIn, request: Request):
+        return sign_off(did, request, "approved", body.note)
+
+    @app.post("/api/day/{did}/withdraw")
+    def day_withdraw(did: str, body: NoteIn, request: Request):
+        return sign_off(did, request, "withdrawn", body.note)
 
     @app.post("/api/day/{did}/impact")
     def day_impact(did: str, body: ImpactIn):

@@ -459,3 +459,22 @@ main:focus { outline: none; }
 .import-grid textarea { font: inherit; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); resize: vertical; }
 .import-ok { color: var(--color-primary-800); font-size: var(--text-sm); }
 .import a { color: var(--color-primary-700); text-decoration: underline; text-underline-offset: 2px; }
+
+/* sign-in, roles, approval */
+.gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: var(--space-4); background: rgba(15, 23, 42, 0.72); overflow-y: auto; }
+.gate[hidden] { display: none; }
+.gate-card { width: min(26rem, 100%); display: grid; gap: var(--space-4); }
+.gate-card label { display: grid; gap: var(--space-1); font-size: var(--text-sm); font-weight: var(--font-medium); }
+.gate-card input, #adduser input, #adduser select, #usertable select, .approval input { min-height: var(--control-md); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); font: inherit; background: var(--color-surface); }
+.account { display: grid; gap: var(--space-2); padding: var(--space-3); margin: var(--space-3) 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.account-who { margin: 0; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; font-size: var(--text-sm); }
+.account-actions { display: grid; gap: var(--space-2); }
+.account-actions .ghost { min-height: 44px; font-size: var(--text-sm); white-space: normal; }
+.open-note { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-warning-light); color: var(--color-text); font-size: var(--text-sm); }
+.linkbtn { background: none; border: 0; padding: var(--space-2) 0; color: var(--color-primary-800); text-decoration: underline; text-underline-offset: 2px; font: inherit; font-weight: var(--font-semibold); cursor: pointer; min-height: 44px; }
+.approval { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.approval p { margin: 0; }
+.approval .grow { flex: 1 1 14rem; display: grid; gap: var(--space-1); font-size: var(--text-sm); font-weight: var(--font-medium); }
+.row-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.row-actions .ghost { min-height: 44px; }
+#adduser { margin: var(--space-4) 0; }

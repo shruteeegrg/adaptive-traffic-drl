@@ -157,6 +157,12 @@ def build_parser() -> argparse.ArgumentParser:
     tj.add_argument("--episodes", type=int, default=120)
     tj.add_argument("--seeds", default="0,1,2", help="Comma-separated training seeds; the best on selection seeds is kept")
 
+    us = sub.add_parser("users", help="Manage who can sign in to Signal Studio (the first account turns sign-in on)")
+    us.add_argument("action", choices=("add", "list", "role", "disable", "enable", "reset-password", "activity"))
+    us.add_argument("name", nargs="?", help="User name (lower-case letters, digits, . _ -)")
+    us.add_argument("--role", choices=("viewer", "analyst", "engineer", "admin"), help="For add and role")
+    us.add_argument("--display-name", default="", help="Full name shown on approvals and reports")
+
     serve = sub.add_parser("serve", help="Run the client web application (Signal Studio) on localhost")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -529,6 +535,57 @@ def _import_traffic(args) -> int:
     return 0
 
 
+def _users(args) -> int:
+    import getpass
+
+    from traffic_drl import auth as authmod
+    from traffic_drl import training_job as tj
+
+    a = authmod.Auth(tj.workspace() / "auth")
+    try:
+        if args.action == "list":
+            for u in a.list_users():
+                print(f"{u['username']:<20} {u['role']:<9} {'DISABLED' if u['disabled'] else 'on':<9} {u['name']}")
+            if not a.enabled():
+                print("no accounts yet: Signal Studio is running without sign-in. Add an admin to turn sign-in on.")
+            return 0
+        if args.action == "activity":
+            for e in reversed(a.activity(50)):
+                print(e["at"], e["who"], e["action"], e.get("target", ""))
+            return 0
+        if not args.name:
+            print(f"users {args.action}: a user name is needed", file=sys.stderr)
+            return 2
+        if args.action in ("add", "reset-password"):
+            pw = getpass.getpass("Password (at least 10 characters): ")
+            if pw != getpass.getpass("Again: "):
+                print("users: the two passwords differ", file=sys.stderr)
+                return 2
+        if args.action == "add":
+            if not args.role:
+                print("users add: --role is needed", file=sys.stderr)
+                return 2
+            first = not a.enabled()
+            a.add_user(args.name, pw, args.role, args.display_name, must_change=not first)
+            print(f"added {args.name} ({args.role})" + (". Sign-in is now ON." if first else ". They choose their own password at first sign-in."))
+            if first and args.role != "admin":
+                print("note: the only account is not an admin; add an admin too.")
+        elif args.action == "role":
+            if not args.role:
+                print("users role: --role is needed", file=sys.stderr)
+                return 2
+            a.set_role(args.name, args.role, "cli")
+        elif args.action in ("disable", "enable"):
+            a.set_disabled(args.name, args.action == "disable", "cli")
+        elif args.action == "reset-password":
+            a.reset_password(args.name, pw, "cli")
+        print("done")
+        return 0
+    except authmod.AuthError as e:
+        print(f"users: {e}", file=sys.stderr)
+        return 2
+
+
 def _advise_day(args) -> int:
     from traffic_drl import dayplan, intake, report
 
@@ -670,6 +727,8 @@ def main(argv=None) -> int:
         return _train_job(args)
     elif args.command == "import-traffic":
         return _import_traffic(args)
+    elif args.command == "users":
+        return _users(args)
     elif args.command == "serve":
         from traffic_drl.web.server import serve as run_server
 
