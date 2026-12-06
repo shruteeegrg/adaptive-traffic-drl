@@ -138,14 +138,15 @@ def _number(text: str, where: str, whole: bool = False) -> float:
 
 
 # ---------------------------------------------------------------------------------------------------- traffic table
-def parse_traffic(rows: list, max_rate: float = 1500.0, max_parts: int = 8) -> list:
-    """[{"label", "hours", "rates": {east, north, west, south}}] from the traffic table."""
+def parse_traffic(rows: list, max_rate: float = 1500.0, max_parts: int = 8, roads: tuple = APPROACHES) -> list:
+    """[{"label", "hours", "rates": {one number per road}}] from the traffic table; `roads` are the roads of the junction
+    (east, north, west, south for a four-way junction; east, west, south for a T)."""
     head, body = _header(rows)
-    cols = {a: _find(head, (a, f"{a} vehicles per hour", f"{a} veh/h", f"{a} vph")) for a in APPROACHES}
+    cols = {a: _find(head, (a, f"{a} vehicles per hour", f"{a} veh/h", f"{a} vph")) for a in roads}
     missing = [a for a, i in cols.items() if i is None]
     if missing:
         raise TableError(f"line 1: the heading row needs a column for each road; missing {', '.join(missing)}. "
-                         "Use: part of the day, hours, east, north, west, south")
+                         "Use: part of the day, hours, " + ", ".join(roads))
     name_i, hours_i = _find(head, NAME_WORDS), _find(head, HOURS_WORDS)
     if not body:
         raise TableError("the sheet has a heading row but no parts of the day under it")
@@ -214,5 +215,8 @@ def parse_counts(rows: list, max_count: float = 1000.0) -> dict:
 TRAFFIC_TEMPLATE = ("part of the day,hours,east,north,west,south\n"
                     "Night,22:00-06:00,40,60,40,60\nMorning rush,07:00-10:00,200,400,200,400\n"
                     "Midday,10:00-16:00,150,250,150,250\nEvening rush,16:00-19:00,350,250,350,250\n")
+TRAFFIC_TEMPLATE_T = ("part of the day,hours,east,west,south\n"
+                      "Night,22:00-06:00,40,40,30\nMorning rush,07:00-10:00,300,280,200\n"
+                      "Midday,10:00-16:00,200,200,150\nEvening rush,16:00-19:00,280,320,180\n")
 COUNTS_TEMPLATE = ("part of the day,before,after,vehicles per hour after\n"
                    "Morning rush,14,6,1200\nMorning rush,11,8,\nMorning rush,16,5,\nMorning rush,9,7,\nMorning rush,13,6,\n")

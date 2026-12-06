@@ -78,6 +78,10 @@ TRAFFIC_DRL_AUTH=required traffic-drl serve                           # refuse t
 
 Roles, each able to do what the one before can: **viewer** (read plans and reports), **analyst** (run plans, import spreadsheets, check results, train), **engineer** (approve or withdraw approval of a plan; the approver's name, role, time and note are printed at the top of the report), **admin** (manage people, read the activity log). Passwords are scrypt-hashed, sessions are server-side with an HttpOnly SameSite=Strict cookie (8 h, 2 h idle), five wrong passwords lock a name for five minutes, and every sign-in, plan, approval and account change is written to `projects/auth/audit.jsonl`. This is built for a single-server, on-premises setup; it has no single sign-on, and it should sit behind HTTPS if exposed beyond one computer.
 
+## Junction shapes
+
+Besides the four-way junction, "Plan the day" supports a **three-way (T) junction**: a through road (east and west) with one side road from the south, run either as "main road together, side road alone" or one road at a time. In a spec file use `phases: t_major_together` or `phases: t_one_road_at_a_time` (the phases name the shape; `junction: three_way` is optional and checked). The T network is `configs/t_junction.net.xml`, built by `scripts/generate_t_network.sh`; each road has its own column in the traffic sheet (`/api/templates/traffic_t.csv`). The side road splits its traffic half left, half right. The smart timing's default settings for a T are borrowed from the four-way junction and are not tuned for it: use `advise-day --tune-rule`. Not yet supported: more than one lane per road, protected left-turn phases, pedestrian crossings, and the live demo (four-way only).
+
 ## Repository structure
 
 ```

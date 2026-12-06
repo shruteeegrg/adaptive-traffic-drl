@@ -25,11 +25,14 @@ MIN_EPISODES_FOR_CONFIDENCE = 30
 FIRM_EPISODES = 100
 def limits(layout: str = layouts.DEFAULT_LAYOUT) -> list:
     phases = {"pairs": "two signal phases (north+south, then east+west)",
-              "one_road_at_a_time": "four signal phases (one road at a time)"}[layout]
+              "one_road_at_a_time": "four signal phases (one road at a time)",
+              "t_major_together": "two signal phases (east+west together, then the side road)",
+              "t_one_road_at_a_time": "three signal phases (one road at a time)"}[layout]
+    shape = "three-way (T) junction" if layouts.junction_of(layout) == "three_way" else "four-way junction"
     return [
-        f"Results are from simulation of a single four-way junction with one lane per road and {phases}. "
+        f"Results are from simulation of a single {shape} with one lane per road and {phases}. "
         "Pedestrians and crossings are not modelled.",
-        "The density rule's settings were tuned on simulated traffic; a real junction may favour different settings, "
+        "The density rule's settings were tuned on simulated traffic" + (" at a four-way junction and are not yet tuned for a T junction" if layouts.junction_of(layout) == "three_way" else "") + "; a real junction may favour different settings, "
         "and the rule is a reference design to adapt to the controller you have, not a drop-in setting.",
         "A simulation compares controllers on the same assumed traffic. Check the result against real counts after rollout.",
         "In this comparison the smart timing may give a road a green as short as 5 seconds and changes road more often than a "

@@ -35,13 +35,9 @@ import yaml
 from traffic_drl import layouts
 
 APPROACHES = ("east", "north", "west", "south")
-# approach (incoming road) -> the straight-through route that starts there, and its turning routes.
-# Edges come from configs/intersection.net.xml (B1 = east, B2 = north, B3 = west, B4 = south).
-STRAIGHT = {"east": ("east_west", "B1A1 A1B3"), "west": ("west_east", "B3A1 A1B1"),
-            "north": ("north_south", "B2A1 A1B4"), "south": ("south_north", "B4A1 A1B2")}
-TURNS = {"east": {"right": "B1A1 A1B2", "left": "B1A1 A1B4"}, "west": {"right": "B3A1 A1B4", "left": "B3A1 A1B2"},
-         "north": {"right": "B2A1 A1B3", "left": "B2A1 A1B1"}, "south": {"right": "B4A1 A1B1", "left": "B4A1 A1B3"}}
-AXIS = {"east": "EW", "west": "EW", "north": "NS", "south": "NS"}
+# The movements from every road (route ids and edges) live with the junction shapes in layouts.JUNCTIONS, because they
+# depend on the shape: the four-way network is configs/intersection.net.xml, the three-way one configs/t_junction.net.xml
+# (B1 = east, B2 = north, B3 = west, B4 = south in both).
 
 # Vehicle types (same physical parameters as scripts/generate_routes.py; plausible SUMO values, not measured).
 VTYPES = {
@@ -68,13 +64,13 @@ def load_spec(path: str) -> dict:
     return spec
 
 
-def _rates(entry: dict, where: str) -> dict:
-    unknown = set(entry) - set(APPROACHES) - {"minutes"}
+def _rates(entry: dict, where: str, roads: tuple = APPROACHES) -> dict:
+    unknown = set(entry) - set(roads) - {"minutes"}
     if unknown:
-        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use {list(APPROACHES)}"
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use {list(roads)}"
                         + (" and `minutes`" if "minutes" in entry else ""))
     rates = {}
-    for a in APPROACHES:
+    for a in roads:
         value = entry.get(a, 0)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise SpecError(f"{where}: {a} must be a number of vehicles per hour, got {value!r}")
@@ -84,8 +80,8 @@ def _rates(entry: dict, where: str) -> dict:
     return rates
 
 
-def _periods(spec: dict) -> list:
-    """[(minutes, {approach: veh/h})] from either demand form."""
+def _periods(spec: dict, roads: tuple = APPROACHES) -> list:
+    """[(minutes, {approach: veh/h})] from either demand form; `roads` are the roads of the junction."""
     demand = spec.get("demand")
     if demand is None:
         raise SpecError("the spec needs a `demand` section")
@@ -93,7 +89,7 @@ def _periods(spec: dict) -> list:
         minutes = spec.get("duration_minutes", 30)
         if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or minutes <= 0:
             raise SpecError("duration_minutes must be a positive number")
-        return [(float(minutes), _rates(demand, "demand"))]
+        return [(float(minutes), _rates(demand, "demand", roads))]
     if isinstance(demand, list) and demand:
         periods = []
         for i, entry in enumerate(demand, start=1):
@@ -103,7 +99,7 @@ def _periods(spec: dict) -> list:
             minutes = entry["minutes"]
             if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or minutes <= 0:
                 raise SpecError(f"{where}: minutes must be a positive number")
-            periods.append((float(minutes), _rates(entry, where)))
+            periods.append((float(minutes), _rates(entry, where, roads)))
         return periods
     raise SpecError("`demand` must be a mapping of approach -> veh/h, or a non-empty list of periods")
 
@@ -148,6 +144,10 @@ def _layout(spec: dict) -> str:
     layout = spec.get("phases", layouts.DEFAULT_LAYOUT)
     if layout not in layouts.LAYOUTS:
         raise SpecError(f"phases must be one of {sorted(layouts.LAYOUTS)}, got {layout!r}")
+    wanted = spec.get("junction")
+    if wanted is not None and wanted != layouts.junction_of(layout):
+        raise SpecError(f"junction is {wanted!r} but the phases {layout!r} are for a {layouts.junction_of(layout)!r} junction; "
+                        f"for {wanted!r} use one of {layouts.JUNCTIONS.get(wanted, {}).get('layouts', 'a known junction: ' + str(sorted(layouts.JUNCTIONS)))}")
     return layout
 
 
@@ -162,9 +162,9 @@ def _current_plan(spec: dict, layout: str):
         raise SpecError("current_plan must be {green_seconds: ...}")
     g = plan["green_seconds"]
     if isinstance(g, (int, float)) and not isinstance(g, bool):
-        g = {a: g for a in APPROACHES}
-    if not isinstance(g, dict) or set(g) - set(APPROACHES):
-        raise SpecError(f"current_plan green_seconds must be a number or a mapping over {list(APPROACHES)}")
+        g = {a: g for a in layouts.approaches_of(layout)}
+    if not isinstance(g, dict) or set(g) - set(layouts.approaches_of(layout)):
+        raise SpecError(f"current_plan green_seconds must be a number or a mapping over {list(layouts.approaches_of(layout))}")
     out = []
     for phase in layouts.LAYOUTS[layout]:
         value = g.get(phase[0])
@@ -187,10 +187,8 @@ def demand_summary(periods: list, layout: str = layouts.DEFAULT_LAYOUT) -> dict:
     total = sum(sum(r.values()) * m / 60.0 for m, r in periods)
     worst = 0.0
     for _, r in periods:
-        if layout == "pairs":
-            load = (max(r["north"], r["south"]) + max(r["east"], r["west"])) / SATURATION_FLOW
-        else:
-            load = sum(r[a] for a in APPROACHES) / SATURATION_FLOW
+        # the heaviest road of each phase needs its green: add them up (all roads together when each has its own green)
+        load = sum(max(r[a] for a in phase) for phase in layouts.LAYOUTS[layout]) / SATURATION_FLOW
         worst = max(worst, load)
     return {"minutes": hours * 60.0, "vehicles": total, "peak_load": worst}
 
@@ -215,9 +213,9 @@ def advisories(summary: dict, periods: list) -> list:
 def preview(spec: dict) -> dict:
     """Validate `spec` and return {"summary", "advisories"} without writing any files (for live feedback while
     a client edits the numbers). Raises SpecError exactly as build_scenario does."""
-    periods = _periods({"name": "preview", **spec})
-    _mix(spec), _turns(spec)
     layout = _layout(spec)
+    periods = _periods({"name": "preview", **spec}, layouts.approaches_of(layout))
+    _mix(spec), _turns(spec)
     _current_plan(spec, layout)
     summary = demand_summary(periods, layout)
     return {"summary": summary, "advisories": advisories(summary, periods)}
@@ -227,11 +225,13 @@ def build_scenario(spec: dict, out_dir: str) -> dict:
     """Validate `spec`, write <name>.rou.xml and <name>.yaml into `out_dir`, return a summary:
     {"name", "scenario_yaml", "route_file", "summary", "advisories"}."""
     name = check_name(spec.get("name"))
-    unknown = set(spec) - {"name", "description", "duration_minutes", "vehicle_mix", "turns", "demand", "phases", "current_plan"}
+    unknown = set(spec) - {"name", "description", "duration_minutes", "vehicle_mix", "turns", "demand", "phases", "current_plan", "junction"}
     if unknown:
         raise SpecError(f"unknown top-level keys {sorted(unknown)}")
-    periods, mix, (left, right) = _periods(spec), _mix(spec), _turns(spec)
     layout = _layout(spec)
+    junction = layouts.junction_of(layout)
+    moves = layouts.JUNCTIONS[junction]["movements"]
+    periods, mix, (left, right) = _periods(spec, layouts.approaches_of(layout)), _mix(spec), _turns(spec)
     fixed_plan = _current_plan(spec, layout)
 
     if len(mix) == 1:
@@ -244,23 +244,31 @@ def build_scenario(spec: dict, out_dir: str) -> dict:
         lines.append("    </vTypeDistribution>")
         types = "\n".join(lines)
 
-    routes = [f'    <route id="{rid}" edges="{edges}"/>' for rid, edges in STRAIGHT.values()]
-    if left or right:
-        for a, (rid, _) in STRAIGHT.items():
-            routes += [f'    <route id="{rid}_{side}" edges="{edges}"/>' for side, edges in TURNS[a].items()
-                       if (left if side == "left" else right) > 0]
+    routes = [f'    <route id="{m["straight"][0]}" edges="{m["straight"][1]}"/>' for m in moves.values() if "straight" in m]
+    for a, m in moves.items():
+        rid = m["straight"][0] if "straight" in m else a
+        for side in ("left", "right"):
+            # a road with a straight movement turns by the `turns` shares; a side road (no straight) uses both of its turns
+            share = left if side == "left" else right
+            if side in m and ("straight" not in m or share > 0):
+                routes.append(f'    <route id="{rid}_{side}" edges="{m[side]}"/>')
 
     flows, begin = [], 0.0
     for k, (minutes, rates) in enumerate(periods):
         end = begin + minutes * 60.0
-        for a, (rid, _) in STRAIGHT.items():
+        for a, m in moves.items():
             if rates[a] <= 0:
                 continue
-            parts = [(rid, rates[a] * (1.0 - left - right))]
-            if left:
-                parts.append((f"{rid}_left", rates[a] * left))
-            if right:
-                parts.append((f"{rid}_right", rates[a] * right))
+            if "straight" in m:
+                rid = m["straight"][0]
+                parts = [(rid, rates[a] * (1.0 - left - right))]
+                if left and "left" in m:
+                    parts.append((f"{rid}_left", rates[a] * left))
+                if right and "right" in m:
+                    parts.append((f"{rid}_right", rates[a] * right))
+                parts[0] = (rid, rates[a] - sum(r for _, r in parts[1:]))       # a missing turn stays straight
+            else:                                                              # the side road of a T: half each way
+                parts = [(f"{a}_{side}", rates[a] / 2.0) for side in ("left", "right")]
             flows += [f'    <flow id="flow_{route}_{k}" type="{vtype}" route="{route}" begin="{begin:g}" '
                       f'end="{end:g}" vehsPerHour="{r:g}"/>' for route, r in parts]
         begin = end
@@ -281,15 +289,18 @@ def build_scenario(spec: dict, out_dir: str) -> dict:
                                         sort_keys=False))
     config_path = None
     plan = layouts.phase_plan(layout)
-    if plan:        # a layout other than the original needs its own environment config
-        base = Path(__file__).resolve().parent.parent / "configs" / "dqn_v_dqfd.yaml"
+    if plan or junction != "four_way":        # a layout other than the original needs its own environment config
+        cfg_dir = Path(__file__).resolve().parent.parent / "configs"
+        config = {"extends": os.path.relpath(cfg_dir / "dqn_v_dqfd.yaml", out.resolve()), "phase_plan": plan or layouts.LAYOUTS[layout]}
+        if junction != "four_way":                 # another junction shape: its own network and roads
+            config["sumocfg_file"] = os.path.relpath(cfg_dir / layouts.JUNCTIONS[junction]["sumocfg"], out.resolve())
+            config["approaches"] = layouts.approach_edges(layout)
         config_path = out / f"{name}.junction.yaml"
-        config_path.write_text(yaml.safe_dump({"extends": os.path.relpath(base, out.resolve()), "phase_plan": plan},
-                                              sort_keys=False))
+        config_path.write_text(yaml.safe_dump(config, sort_keys=False))
     greens = fixed_plan or [40.0] * len(layouts.LAYOUTS[layout])
     return {"name": name, "scenario_yaml": str(yaml_path), "route_file": str(route_path),
             "summary": summary, "advisories": advisories(summary, periods),
-            "layout": layout, "config_yaml": str(config_path) if config_path else None,
+            "layout": layout, "junction": junction, "config_yaml": str(config_path) if config_path else None,
             "fixed_plan": greens, "fixed_plan_given": fixed_plan is not None,
             "context": {"name": name, "layout": layout, "current_plan_green_seconds": fixed_plan, "description": description, "periods": [{"minutes": m, **r} for m, r in periods],
                         "vehicle_mix": mix, "turns": {"left": left, "right": right}, "summary": summary}}
@@ -347,7 +358,7 @@ def build_day(spec: dict, out_dir: str) -> dict:
     Returns {"name", "layout", "config_yaml", "fixed_plan", "fixed_plan_given", "periods": [...], "context"}; every
     period has its own scenario_yaml, rates, summary and advisories."""
     name = check_name(spec.get("name"))
-    unknown = set(spec) - {"name", "description", "vehicle_mix", "turns", "day", "phases", "current_plan"}
+    unknown = set(spec) - {"name", "description", "vehicle_mix", "turns", "day", "phases", "current_plan", "junction"}
     if unknown:
         raise SpecError(f"unknown top-level keys {sorted(unknown)}")
     day = spec.get("day")
@@ -358,7 +369,7 @@ def build_day(spec: dict, out_dir: str) -> dict:
         if not isinstance(entry, dict) or "demand" not in entry or set(entry) - {"label", "hours", "demand"}:
             raise SpecError(f"day period {i + 1} must be {{label, hours, demand}}")
         sub = {"name": f"{name}_p{i + 1}", "demand": entry["demand"], "duration_minutes": 30}
-        for key in ("vehicle_mix", "turns", "phases", "current_plan"):
+        for key in ("vehicle_mix", "turns", "phases", "current_plan", "junction"):
             if key in spec:
                 sub[key] = spec[key]
         built = build_scenario(sub, Path(out_dir) / f"p{i + 1}")
@@ -369,12 +380,12 @@ def build_day(spec: dict, out_dir: str) -> dict:
                             f"Write two times of the day like 07:00-10:00 (up to {MAX_PERIOD_HOURS} hours long, or 22:00-06:00 across midnight)")
         periods.append({"label": str(entry.get("label") or f"Period {i + 1}"), "hours": entry.get("hours"),
                         "weight_hours": hours, "scenario_yaml": built["scenario_yaml"],
-                        "rates": {a: float(entry["demand"][a]) for a in APPROACHES},
+                        "rates": {a: float(entry["demand"].get(a, 0) or 0) for a in layouts.approaches_of(built["layout"])},
                         "summary": built["summary"], "advisories": built["advisories"]})
     if any(p["weight_hours"] is None for p in periods):
         for p in periods:
             p["weight_hours"] = None
-    return {"name": name, "layout": layout, "config_yaml": config_yaml, "fixed_plan": fixed_plan,
+    return {"name": name, "layout": layout, "junction": layouts.junction_of(layout), "config_yaml": config_yaml, "fixed_plan": fixed_plan,
             "fixed_plan_given": fixed_given, "periods": periods,
             "context": {"name": name, "layout": layout, "current_plan_green_seconds": fixed_plan if fixed_given else None,
                         "vehicle_mix": _mix(spec), "turns": dict(zip(("left", "right"), _turns(spec)))}}

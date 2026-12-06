@@ -129,13 +129,19 @@ class TraciEnv:
         per_app = {}
         for i, name in enumerate(owner):
             per_app.setdefault(name, []).append(i)
+        # a left or U-turn gives way to the opposing flow when its phase serves more than one road (lower-case `g`)
+        turning = set()
+        for i, group in enumerate(links):
+            in_lane, out_lane = group[0][0], group[0][1]
+            if any(l[0] == out_lane and l[-2] in ("l", "t") for l in traci.lane.getLinks(in_lane)):
+                turning.add(i)
         greens, yellows = [], []
         for group in self.phase_plan:
             g, y = ["r"] * len(links), ["r"] * len(links)
             for name in group:
                 idx = per_app.get(name, [])
-                for k, i in enumerate(idx):
-                    yields = len(group) > 1 and len(idx) == 4 and k >= 2      # left and U-turn give way to the opposing flow
+                for i in idx:
+                    yields = len(group) > 1 and i in turning
                     g[i] = "g" if yields else "G"
                     y[i] = "y"
             greens.append("".join(g))
