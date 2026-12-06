@@ -7,7 +7,7 @@ import charts
 
 html = (HERE / "template.html").read_text()
 bars, _ = charts.result_bars()
-for key, val in {"<!--PIPELINE-->": charts.pipeline(), "<!--NETWORK-->": charts.network(), "<!--BARS-->": bars, "<!--HEAT-->": charts.heatmap()}.items():
+for key, val in {"<!--PIPELINE-->": charts.pipeline(), "<!--BARS-->": bars, "<!--HEAT-->": charts.heatmap()}.items():
     assert key in html, key
     html = html.replace(key, val)
 (HERE / "poster.html").write_text(html)
