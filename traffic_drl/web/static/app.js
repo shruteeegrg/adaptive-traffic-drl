@@ -326,14 +326,16 @@ const preview = debounce(async () => {
 }, 180);
 /* each scenario is shown with its agent; changing the numbers keeps the all-round agent */
 /* tested on these five scenarios (10 runs each): the all-round agent beat every scenario-specific agent, so it is the pairing for all of them */
-const PRESET_AGENT = { 0: "generalist", 1: "generalist", 2: "generalist", 3: "generalist", 4: "generalist" };
+/* the agent that waited least on each scenario, checked on two separate sets of 30 runs (docs/agent_by_scenario.md):
+   Balanced, Tidal swing and Quiet period -> the all-round agent; Morning rush and Near capacity -> the 8-to-1 uneven roads agent */
+const PRESET_AGENT = { 0: "generalist", 1: "model:dqh_r8", 2: "generalist", 3: "model:dqh_r8", 4: "generalist" };
 function pickAgent() {
   const want = state.preset === null ? "generalist" : PRESET_AGENT[state.preset];
   if (state.agents.length && state.agents.some((a) => a.id === want)) state.agentId = want;
   else if (state.agents.length) state.agentId = "generalist"; else state.agentId = want || "generalist";
   const a = state.agents.find((x) => x.id === state.agentId), chip = $("#agentchip");
-  if (chip) chip.innerHTML = a ? `Agent: <b></b> <span>(trained on 30 traffic patterns, including rush hour, tidal and near-capacity)</span>` : "";
-  if (chip && a) $("b", chip).textContent = agentLabel(a);
+  if (chip) chip.innerHTML = a ? `Agent: <b></b> <span></span>` : "";
+  if (chip && a) { $("b", chip).textContent = agentLabel(a); $("span", chip).textContent = "(" + a.note.replace(/\.$/, "").replace(/^T/, "t") + ")"; }
   const sel = $("#agent"); if (sel && a) sel.value = state.agentId;
 }
 function changed() {
