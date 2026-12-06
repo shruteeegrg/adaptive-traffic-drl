@@ -784,7 +784,9 @@ bindDay();
 bindTraffic(); bindCompare(); bindEval(); bindTrain(); buildTrio();
 loadAgents().catch((e) => toast("Could not load the agents: " + e.message));
 goStep(0);
-{ const m = /^#plan=([a-f0-9]{6,32})$/.exec(location.hash); if (m) openPlan(m[1]); }
+const openFromAddress = () => { const m = /^#plan=([a-f0-9]{6,32})$/.exec(location.hash); if (m && m[1] !== state.dayId) openPlan(m[1]); };
+openFromAddress();
+window.addEventListener("hashchange", openFromAddress);        // a plan link pasted into a tab that is already open
 
 
 /* ───────────── accessibility helpers ───────────── */
@@ -799,6 +801,8 @@ function syncA11y() {
   });
   ["daytext", "evaltext", "trtext", "watchtext"].forEach((id) => { const e = document.getElementById(id); if (e) { e.setAttribute("aria-live", "polite"); e.setAttribute("role", "status"); } });
   $$("#substeps button[disabled]").forEach((b) => { b.title = "Finish the earlier step first"; });
+  /* screens whose only headings are h1 then h3: read the h3 as a second-level heading */
+  $$(".step").forEach((s) => { if (!$("h2", s)) $$("h3", s).forEach((h) => h.setAttribute("aria-level", "2")); });
 }
 new MutationObserver(syncA11y).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "disabled"] });
 syncA11y();
