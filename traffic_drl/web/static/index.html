@@ -62,6 +62,7 @@
     <button data-step="3" disabled><b>3</b> Is it real?</button>
     <button data-step="4" disabled><b>4</b> Train</button>
   </nav>
+  <p class="scn-chip" id="scnchip" hidden></p>
   <!-- 0 ─ home -->
   <section id="step0" class="step show landing">
     <div class="hero-land">
@@ -155,11 +156,11 @@
   <section id="step3" class="step">
     <div class="intro">
       <h1>Is the difference real?</h1>
-      <p class="lead">One run can be lucky. This repeats it 30 times on fresh traffic.</p>
+      <p class="lead">One run can be lucky. So we repeat the same test 30 times, each with different random arrivals, and check that the winner wins consistently.</p>
     </div>
     <div class="card evalcfg" id="evalcfg">
       <div>
-        <h3>Standard test · 30 runs each</h3>
+        <h3>30 test runs for each timing</h3>
         <p id="evaltime"></p>
       </div>
       <button class="cta" id="startEval">Run the evaluation</button>
@@ -176,12 +177,12 @@
   <!-- 4 ─ train -->
   <section id="step4" class="step">
     <div class="intro">
-      <h1>Train an agent on this traffic</h1>
-      <p class="lead">It copies the density rule first, then improves by trial and error.</p>
+      <h1>Train your own agent <span class="opt">optional</span></h1>
+      <p class="lead">The demo already uses a ready-trained agent. Here you can train a new one on this scenario's traffic and watch it learn. It starts by copying the density rule, then improves by trial and error.</p>
     </div>
     <div class="card traincfg" id="traincfg">
-      <div class="row"><label for="tr-ep">Training episodes per seed</label><input id="tr-ep" type="range" min="20" max="150" step="10" value="120"><output id="o-tr-ep"></output></div>
-      <div class="row"><label for="tr-seeds">Seeds to train</label><input id="tr-seeds" type="range" min="1" max="4" value="3"><output id="o-tr-seeds"></output></div>
+      <div class="row"><label for="tr-ep">Practice rounds per attempt</label><input id="tr-ep" type="range" min="20" max="150" step="10" value="60"><output id="o-tr-ep"></output></div>
+      <div class="row"><label for="tr-seeds">Separate attempts (best one is kept)</label><input id="tr-seeds" type="range" min="1" max="4" value="1"><output id="o-tr-seeds"></output></div>
       <p class="hint" id="tr-est"></p>
       <button class="cta" id="startTrain">Start training</button>
     </div>
