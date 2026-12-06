@@ -15,6 +15,7 @@ Periods are independent simulations of 30 minutes each, so they run in parallel 
 a pure function (`webster_plan`, `candidate_plans`, `recommend_period`, `day_summary`) so it can be tested without SUMO.
 """
 
+import datetime
 import json
 import os
 from concurrent.futures import ProcessPoolExecutor
@@ -144,13 +145,22 @@ def _run_period(job: dict) -> dict:
             "values": values, "ci95": ci}
 
 
+def effective_rule(layout: str, min_green: float = PEDESTRIAN_GREEN) -> dict:
+    """The density rule as it is actually simulated and reported: the layout's default settings, with the pedestrian floor
+    applied to the minimum (and the maximum, so it is never below the minimum)."""
+    r = dict(layouts.DEFAULT_RULES[layout])
+    r["min"] = max(r["min"], min_green)
+    r["max"] = max(r["max"], min_green)
+    return r
+
+
 def period_jobs(built: dict, out_dir: str, config: str, episodes: int, tune_episodes: int, min_green: float = PEDESTRIAN_GREEN) -> list:
     """One job per period (run by `_run_period`, possibly in a pool shared with other days)."""
     if episodes < 2 or tune_episodes < 2:
         raise ValueError("episodes and tune_episodes must each be at least 2 (the comparison needs two runs to judge a difference)")
     layout, current = built["layout"], built["fixed_plan"]
-    r = layouts.DEFAULT_RULES[layout]
-    rule_spec = f"actuated:min={max(r['min'], min_green):g},max={max(r['max'], min_green):g},ratio={r['ratio']},gap={r['gap']}"
+    r = effective_rule(layout, min_green)
+    rule_spec = f"actuated:min={r['min']:g},max={r['max']:g},ratio={r['ratio']},gap={r['gap']}"
     jobs = []
     for i, p in enumerate(built["periods"], start=1):
         jobs.append({"config": config, "scenario_yaml": p["scenario_yaml"], "current": current, "rule": rule_spec,
@@ -160,7 +170,8 @@ def period_jobs(built: dict, out_dir: str, config: str, episodes: int, tune_epis
     return jobs
 
 
-def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episodes: int, min_green: float = PEDESTRIAN_GREEN) -> dict:
+def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episodes: int, min_green: float = PEDESTRIAN_GREEN,
+             meta: dict = None) -> dict:
     """Turn the per-period results of `_run_period` into the day's advice and write out_dir/day_advice.json."""
     layout, current = built["layout"], built["fixed_plan"]
     periods = []
@@ -179,8 +190,9 @@ def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episo
     confidence = "firm" if n >= FIRM_EPISODES else "moderate" if n >= MIN_EPISODES else "preliminary"
     summary = day_summary(periods)
     advice = {"name": built["name"], "layout": layout, "given_by_client": built["fixed_plan_given"], "episodes": n,
-              "tune_episodes": tune_episodes, "min_green": min_green, "confidence": confidence, "rule": layouts.DEFAULT_RULES[layout],
+              "tune_episodes": tune_episodes, "min_green": min_green, "confidence": confidence, "rule": effective_rule(layout, min_green),
               "periods": periods, "summary": summary, "context": built["context"],
+              "meta": {"created": datetime.date.today().isoformat(), **{k: str(v).strip()[:80] for k, v in (meta or {}).items() if str(v).strip()}},
               "headline": headline(periods, summary, confidence, n)}
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "day_advice.json"), "w") as f:
@@ -189,14 +201,14 @@ def assemble(built: dict, results: list, out_dir: str, episodes: int, tune_episo
 
 
 def advise_day(built: dict, out_dir: str, config: str, episodes: int = 30, tune_episodes: int = 5, workers: int = None,
-               log=print, min_green: float = PEDESTRIAN_GREEN) -> dict:
+               log=print, min_green: float = PEDESTRIAN_GREEN, meta: dict = None) -> dict:
     """Recommend a timing for each period of a day built by `intake.build_day`. Writes out_dir/day_advice.json."""
     jobs = period_jobs(built, out_dir, config, episodes, tune_episodes, min_green)
     workers = workers or min(len(jobs), max(1, (os.cpu_count() or 2) - 1), 6)
     log(f"day plan: {len(jobs)} periods, {workers} at a time")
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(_run_period, jobs))
-    return assemble(built, results, out_dir, episodes, tune_episodes, min_green)
+    return assemble(built, results, out_dir, episodes, tune_episodes, min_green, meta)
 
 
 def headline(periods: list, summary: dict, confidence: str, episodes: int) -> str:

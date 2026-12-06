@@ -15,6 +15,7 @@ The front end (static/) talks only to this API. Bound to localhost by default: t
 not a multi-tenant service (no accounts, no isolation between users).
 """
 
+import datetime
 import json
 import re
 import subprocess
@@ -75,6 +76,8 @@ class DayIn(BaseModel):
     mix_pct: dict = Field(default_factory=dict)
     turns_pct: dict = Field(default_factory=dict)
     episodes: int = 30
+    junction_name: str = ""          # shown on the report and in the list of saved plans (optional)
+    prepared_by: str = ""
 
 
 class ImpactPeriod(BaseModel):
@@ -311,16 +314,51 @@ def create_app() -> FastAPI:
         (out / "spec.yaml").write_text(yaml.safe_dump(spec, sort_keys=False))
         episodes = min(max(int(d.episodes), 5), 200)
         cmd = [sys.executable, "-m", "traffic_drl.cli", "advise-day", "--spec", str(out / "spec.yaml"),
-               "--episodes", str(episodes), "--out-dir", str(out / "out")]
+               "--episodes", str(episodes), "--out-dir", str(out / "out"),
+               "--title", d.junction_name.strip()[:80], "--prepared-by", d.prepared_by.strip()[:80]]
         proc = subprocess.Popen(cmd, cwd=str(core.ROOT), stdout=open(out / "job.log", "w"), stderr=subprocess.STDOUT)
         days[did] = {"dir": out, "proc": proc, "periods": len(spec["day"]), "episodes": episodes}
         return {"id": did}
+
+    def with_effective_rule(advice: dict) -> dict:
+        """Plans saved before the rule was recorded as simulated show the default minimum green; the run itself used the floor."""
+        from traffic_drl import dayplan
+
+        if advice.get("min_green") and advice.get("layout"):
+            advice["rule"] = dayplan.effective_rule(advice["layout"], advice["min_green"])
+        return advice
+
+    def finished_day(did: str):
+        """A day plan that finished (this run of the server or an earlier one): its advice, else None."""
+        path = tj.workspace() / "web" / "days" / did / "out" / "day_advice.json"
+        return with_effective_rule(json.loads(path.read_text())) if path.exists() else None
+
+    @app.get("/api/days")
+    def day_list():
+        """Saved day plans, newest first: enough to recognise each one and open it again."""
+        found = []
+        root = tj.workspace() / "web" / "days"
+        for path in root.glob("*/out/day_advice.json") if root.exists() else []:
+            try:
+                a = json.loads(path.read_text())
+            except (OSError, ValueError):
+                continue
+            meta = a.get("meta") or {}
+            found.append({"id": path.parent.parent.name, "title": meta.get("title") or "Untitled junction",
+                          "prepared_by": meta.get("prepared_by", ""), "created": meta.get("created") or datetime.date.fromtimestamp(path.stat().st_mtime).isoformat(),
+                          "parts": len(a.get("periods", [])), "confidence": a.get("confidence", ""),
+                          "headline": a.get("headline", ""), "_t": path.stat().st_mtime})
+        found.sort(key=lambda x: x["_t"], reverse=True)
+        return {"plans": [{k: v for k, v in f.items() if k != "_t"} for f in found[:20]]}
 
     @app.get("/api/day/{did}")
     def day_poll(did: str):
         day = days.get(_safe(did))
         if not day:
-            raise HTTPException(404, "unknown day plan")
+            advice = finished_day(did)               # the server was restarted since: the saved result is still there
+            if advice is None:
+                raise HTTPException(404, "unknown day plan")
+            return {"state": "done", "advice": advice, "report_url": f"/api/day/{did}/report.html"}
         out = day["dir"] / "out"
         log = (day["dir"] / "job.log").read_text() if (day["dir"] / "job.log").exists() else ""
         code = day["proc"].poll()
@@ -328,7 +366,7 @@ def create_app() -> FastAPI:
             finished = len(list(out.glob("period*/evaluation/compare_summary.csv")))
             return {"state": "running", "finished": finished, "total": day["periods"], "episodes": day["episodes"]}
         if code == 0 and (out / "day_advice.json").exists():
-            return {"state": "done", "advice": json.loads((out / "day_advice.json").read_text()),
+            return {"state": "done", "advice": with_effective_rule(json.loads((out / "day_advice.json").read_text())),
                     "report_url": f"/api/day/{did}/report.html"}
         return {"state": "failed", "message": "\n".join(log.strip().splitlines()[-6:])}
 

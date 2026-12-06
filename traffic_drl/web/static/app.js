@@ -81,6 +81,7 @@ function goStep(n) {
 }
 function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#substeps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
 $("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goStep(+b.dataset.nav); });
+document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); goStep(+g.dataset.goto); } });
 $("#substeps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) goStep(+b.dataset.step); });
 
 /* ───────────── step 1: traffic ───────────── */
@@ -90,8 +91,9 @@ function payload() {
 }
 const isPairs = () => state.t.phases === "pairs";
 const activeControllers = () => (isPairs() ? CONTROLLERS : CONTROLLERS.filter((c) => c.key !== "dqn"));
-function phaseList() {
-  return isPairs() ? [{ key: "north", label: "North + South" }, { key: "east", label: "East + West" }]
+function phaseList(layout) {
+  const pairs = layout ? layout === "pairs" : isPairs();
+  return pairs ? [{ key: "north", label: "North + South" }, { key: "east", label: "East + West" }]
     : ORDER.map((a) => ({ key: a, label: cap(a) }));
 }
 function planText() {
@@ -323,11 +325,17 @@ function syncTrainUI() {
   if (!pairs) $("#tr-est").textContent = "Training your own agent is only available for the 'opposite roads together' layout so far. For one road at a time, the density rule is the recommendation.";
   else trainEstimate();
 }
+/* the agents' internal file names mean nothing to a reader: say what each was trained for */
+function agentLabel(a) {
+  if (a.id.startsWith("job:")) { const m = a.id.match(/_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})/); return "Trained on your traffic" + (m ? ` (${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]})` : ""); }
+  if (a.id.startsWith("model:")) { const f = (a.note || "").match(/Trained for (.+?)\./); return "Specialist" + (f ? `: ${f[1].replace(/_/g, " ")}` : ""); }
+  return a.label;
+}
 async function loadAgents(selectId) {
   const r = await api("/api/agents"); state.agents = r.agents;
   if (selectId) state.agentId = selectId;
   if (!state.agents.some((a) => a.id === state.agentId)) state.agentId = state.agents.length ? state.agents[0].id : "generalist";
-  const sel = $("#agent"); sel.innerHTML = state.agents.map((a) => `<option value="${a.id}">${a.label}</option>`).join(""); sel.value = state.agentId;
+  const sel = $("#agent"); sel.innerHTML = state.agents.map((a) => `<option value="${a.id}">${agentLabel(a)}</option>`).join(""); sel.value = state.agentId;
   const a = state.agents.find((x) => x.id === state.agentId); $("#agentnote").textContent = a ? a.note : "";
 }
 function bindCompare() {
@@ -427,7 +435,7 @@ async function startTrain() {
   let job;
   try { await ensureScenario(); job = await api("/api/train", { body: { scenario_id: state.scenarioId, episodes: +$("#tr-ep").value, seeds: +$("#tr-seeds").value } }); }
   catch (e) { toast("Could not start training: " + e.message); $("#traincfg").hidden = false; $("#trainprogress").hidden = true; return; }
-  state.trainId = job.id; $("#cancelTrain").disabled = false;
+  state.trainId = job.id; $("#cancelTrain").disabled = false; $("#cancelTrain").textContent = "Cancel training";
   const tick = async () => {
     let r; try { r = await api("/api/train/" + job.id); } catch (e) { clearInterval(state.trainPoll); toast(e.message); return; }
     const s = r.status, eps = Math.max(s.episodes || 1, 1), seeds = Math.max((s.seeds || []).length, 1);
@@ -446,9 +454,9 @@ async function startTrain() {
 function renderTrained(r) {
   const res = r.result, ref = res.reference_waiting, root = $("#trainresult");
   root.innerHTML = `<div class="card trainres"><h3>Training finished</h3>
-    <table><tr><th>Trained seed</th><th class="n">Waiting on check runs</th></tr>
-    ${res.seeds.map((s) => `<tr><td>${s.seed}${s.seed === res.chosen_seed ? " (chosen)" : ""}</td><td class="n">${num(s.mean_total_waiting)}</td></tr>`).join("")}
-    <tr><td>Fixed timer, same runs</td><td class="n">${num(ref.fixed)}</td></tr><tr><td>Density rule, same runs</td><td class="n">${num(ref.rule)}</td></tr></table>
+    <table><tr><th>Training attempt</th><th class="n">Vehicles waiting on check runs</th></tr>
+    ${res.seeds.map((s) => `<tr><td>Attempt ${+s.seed + 1}${s.seed === res.chosen_seed ? " (best, kept)" : ""}</td><td class="n">${num(s.mean_total_waiting)}</td></tr>`).join("")}
+    <tr><td>Your current timing, same runs</td><td class="n">${num(ref.fixed)}</td></tr><tr><td>Smart timing, same runs</td><td class="n">${num(ref.rule)}</td></tr></table>
     <p class="hint" style="margin:10px 0"></p><button class="cta" id="useAgent">Use this agent in the comparison →</button></div>`;
   $(".hint", root).textContent = res.note; root.hidden = false;
   $("#useAgent", root).addEventListener("click", async () => { await loadAgents(r.agent_id); goStep(2); startCompare(); });
@@ -457,7 +465,7 @@ function renderTrained(r) {
 function bindTrain() {
   ["#tr-ep", "#tr-seeds"].forEach((s) => $(s).addEventListener("input", trainEstimate)); trainEstimate();
   $("#startTrain").addEventListener("click", startTrain);
-  $("#cancelTrain").addEventListener("click", async () => { try { await api(`/api/train/${state.trainId}/cancel`, { method: "POST" }); $("#cancelTrain").disabled = true; toast("Cancelling…"); } catch (e) { toast(e.message); } });
+  $("#cancelTrain").addEventListener("click", async () => { try { await api(`/api/train/${state.trainId}/cancel`, { method: "POST" }); $("#cancelTrain").disabled = true; $("#cancelTrain").textContent = "Cancelling… this can take up to a minute"; toast("Cancelling…"); } catch (e) { toast(e.message); } });
 }
 
 /* ───────────── plan the day: a three-step form, then results ───────────── */
@@ -471,12 +479,39 @@ const DAY_ORDER = ["east", "north", "west", "south"], DAY_MAX = 8, HOURS_RE = /^
 const ROAD_COLOR = { east: "var(--road-east)", north: "var(--road-north)", west: "var(--road-west)", south: "var(--road-south)" };
 state.day = structuredClone(DAY_DEFAULT); state.dayRuns = 30; state.dayStep = 1; state.dayId = null;
 const total = (p) => DAY_ORDER.reduce((s, a) => s + (+p.rates[a] || 0), 0);
+const RATE_MAX = 1500, MAX_PERIOD_HOURS = 16;
+const dayName = (p, i) => p.label.trim() || `Part ${i + 1}`;
+function clockMinutes(s) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  return mi <= 59 && h <= 24 && (h < 24 || mi === 0) ? h * 60 + mi : null;
+}
+/* same rule as the server: two real times of day, not equal, at most 16 hours (or the whole day); may cross midnight */
+function hoursProblem(text) {
+  const bits = text.trim().split("-"); if (bits.length !== 2) return true;
+  const a = clockMinutes(bits[0]), b = clockMinutes(bits[1]); if (a === null || b === null || a === b) return true;
+  const span = ((b - a) % 1440 + 1440) % 1440 || 1440;
+  return !(span <= MAX_PERIOD_HOURS * 60 || (a === 0 && b === 1440));
+}
+function fieldProblem(input) {
+  const tr = input.closest("tr"), i = +tr.dataset.i, p = state.day[i];
+  if (input.dataset.f === "hours") {
+    return p.hours.trim() && hoursProblem(p.hours)
+      ? `"${dayName(p, i)}": the hours "${p.hours.trim()}" are not usable. Write two times of the day like 07:00-10:00 (up to ${MAX_PERIOD_HOURS} hours long, or across midnight like 22:00-06:00), or leave them empty.` : "";
+  }
+  if (input.dataset.r) {
+    const raw = String(input.value).trim();
+    return /^\d+$/.test(raw) && +raw <= RATE_MAX ? ""
+      : `"${dayName(p, i)}": ${cap(input.dataset.r)} must be a whole number of vehicles per hour from 0 to ${RATE_MAX.toLocaleString("en-US")} (type 0 if no vehicles use that road).`;
+  }
+  return "";
+}
 const fmt = (n) => Math.round(n).toLocaleString("en-US");
 const showErr = (id, msg) => { const e = $("#" + id); e.hidden = !msg; e.textContent = msg ? "⚠ " + msg : ""; };
 
 function initDay() {
   if (!$("#dayrunning").hidden || !$("#dayresult").hidden) return;      // a run or its results are on screen: leave them
-  $("#dayform").hidden = false; renderDayJunction(); renderDayRows(); paneTo(state.dayStep);
+  $("#dayform").hidden = false; renderDayJunction(); renderDayRows(); paneTo(state.dayStep); loadSavedPlans();
 }
 function paneTo(n) {
   state.dayStep = n;
@@ -486,6 +521,7 @@ function paneTo(n) {
     if (k === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
   if (n === 3) renderReview();
+  showSaved();
   window.scrollTo({ top: 0 });
 }
 function renderRound() {
@@ -501,7 +537,10 @@ function renderDayJunction() {
   $$("#daygreens input").forEach((i) => i.addEventListener("input", () => {
     const v = +i.value, ok = Number.isInteger(v) && v >= 5 && v <= 180;
     i.setAttribute("aria-invalid", ok ? "false" : "true");
-    if (ok) { state.t.green[i.dataset.k] = v; renderRound(); store.set({ t: state.t }); showErr("greenerr", ""); }
+    if (ok) { state.t.green[i.dataset.k] = v; renderRound(); store.set({ t: state.t }); if ($$("#daygreens input").every((x) => x.getAttribute("aria-invalid") !== "true")) showErr("greenerr", ""); }
+  }));
+  $$("#daygreens input").forEach((i) => i.addEventListener("blur", () => {
+    if (i.getAttribute("aria-invalid") === "true") showErr("greenerr", "Each green must be a whole number of seconds from 5 to 180. The round shown above still uses the last good value.");
   }));
   renderRound();
 }
@@ -517,7 +556,7 @@ function renderDayRows() {
   state.day.forEach((p, i) => {
     const tr = el("tr");
     tr.innerHTML = `<td><input data-i="${i}" data-f="label" aria-label="Name of this part of the day" maxlength="40"></td><td><input data-i="${i}" data-f="hours" aria-label="Hours, for example 07:00-10:00" placeholder="07:00-10:00" maxlength="11"></td>` +
-      DAY_ORDER.map((a) => `<td><input type="number" inputmode="numeric" min="0" max="1500" step="10" data-i="${i}" data-r="${a}" aria-label="${cap(a)} vehicles per hour"></td>`).join("") +
+      DAY_ORDER.map((a) => `<td><input type="number" inputmode="numeric" min="0" max="1500" step="10" placeholder="0" data-i="${i}" data-r="${a}" aria-label="${cap(a)} vehicles per hour"></td>`).join("") +
       `<td><div class="total"><b></b><span><i></i></span></div></td><td><button class="ghost icon" data-del="${i}" aria-label="Remove this part of the day" ${state.day.length <= 2 ? "disabled" : ""}>×</button></td>`;
     $('[data-f="label"]', tr).value = p.label; $('[data-f="hours"]', tr).value = p.hours;
     DAY_ORDER.forEach((a) => { $(`[data-r="${a}"]`, tr).value = p.rates[a]; });
@@ -532,16 +571,19 @@ function refreshTotals() {
 function validateTraffic() {
   const problems = [];
   $$("#daytable tbody tr").forEach((tr) => {
-    const p = state.day[+tr.dataset.i], hrs = $('[data-f="hours"]', tr);
-    const badHours = p.hours.trim() && !HOURS_RE.test(p.hours.trim());
-    hrs.setAttribute("aria-invalid", badHours ? "true" : "false");
-    if (badHours) problems.push(`"${p.label || "Part " + (+tr.dataset.i + 1)}": write the hours like 07:00-10:00, or leave them empty.`);
-    else if (total(p) <= 0) { problems.push(`"${p.label || "Part " + (+tr.dataset.i + 1)}" has no vehicles. Enter at least one road.`); $$("input[data-r]", tr).forEach((x) => x.setAttribute("aria-invalid", "true")); }
+    const p = state.day[+tr.dataset.i], before = problems.length;
+    $$("input[data-r], input[data-f=hours]", tr).forEach((inp) => { const msg = fieldProblem(inp); inp.setAttribute("aria-invalid", msg ? "true" : "false"); if (msg) problems.push(msg); });
+    if (problems.length === before && total(p) <= 0) { problems.push(`"${dayName(p, +tr.dataset.i)}" has no vehicles. Enter at least one road.`); $$("input[data-r]", tr).forEach((x) => x.setAttribute("aria-invalid", "true")); }
   });
-  showErr("trafficerr", problems[0] || ""); return !problems.length;
+  showErr("trafficerr", problems.length ? problems[0] + (problems.length > 1 ? ` (${problems.length - 1} more to fix.)` : "") : "");
+  const bad = $('#daytable [aria-invalid="true"]'); if (bad) bad.focus();
+  return !problems.length;
 }
+const isExample = () => JSON.stringify(state.day.map((d) => [d.label, d.hours, DAY_ORDER.map((a) => +d.rates[a])])) === JSON.stringify(DAY_DEFAULT.map((d) => [d.label, d.hours, DAY_ORDER.map((a) => d.rates[a])]));
 function renderReview() {
   const p = planText(), phases = phaseList();
+  let note = $("#examplenote"); if (!note) { note = el("p", { id: "examplenote", className: "note-warn" }); $("#sumtraffic").parentElement.append(note); }
+  note.hidden = !isExample(); note.textContent = "These are the example numbers that came with the form. Go back and replace them with counts from your junction, or the advice is for a made-up junction.";
   $("#sumjunction").innerHTML = `<dt>Lights</dt><dd>${isPairs() ? "Opposite roads together" : "One road at a time"}</dd><dt>Green now</dt><dd>${phases.map((x) => `${x.label} ${state.t.green[x.key]} s`).join(", ")}</dd><dt>Full round</dt><dd>${p.cycle} s</dd><dt>Wait on red</dt><dd>${p.reds}</dd>`;
   $("#sumtraffic").innerHTML = state.day.map(() => "<dt></dt><dd></dd>").join("");
   $$("#sumtraffic dt").forEach((d, i) => { d.textContent = state.day[i].label || `Part ${i + 1}`; });
@@ -559,45 +601,86 @@ function bindDay() {
   $("#daylayout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderDayJunction(); store.set({ t: state.t }); });
   $("#daytable").addEventListener("input", (e) => {
     const t = e.target, p = state.day[+t.dataset.i]; if (!p) return;
-    if (t.dataset.f) p[t.dataset.f] = t.value; else if (t.dataset.r) p.rates[t.dataset.r] = Math.max(0, Math.min(1500, +t.value || 0));
+    if (t.dataset.f) p[t.dataset.f] = t.value; else if (t.dataset.r) p.rates[t.dataset.r] = t.value;
     t.setAttribute("aria-invalid", "false"); refreshTotals();
   });
+  /* check a box when you leave it, and say so right there */
+  $("#daytable").addEventListener("focusout", (e) => {
+    const t = e.target; if (!t.dataset || !(t.dataset.f === "hours" || t.dataset.r) || !state.day[+t.dataset.i]) return;
+    const msg = fieldProblem(t); t.setAttribute("aria-invalid", msg ? "true" : "false");
+    if (msg) { showErr("trafficerr", msg); state.errFor = t; } else if (state.errFor === t) { showErr("trafficerr", ""); state.errFor = null; }
+  });
   $("#daytable").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (b && state.day.length > 2) { state.day.splice(+b.dataset.del, 1); renderDayRows(); } });
-  const blank = (n) => ({ label: `Part ${n}`, hours: "", rates: { east: 100, north: 100, west: 100, south: 100 } });
+  const blank = (n) => ({ label: `Part ${n}`, hours: "", rates: { east: "", north: "", west: "", south: "" } });
   $("#dayAdd").addEventListener("click", () => { state.day.push(blank(state.day.length + 1)); renderDayRows(); });
   $("#dayDefault").addEventListener("click", () => { state.day = structuredClone(DAY_DEFAULT); renderDayRows(); });
   $("#dayClear").addEventListener("click", () => { state.day = [blank(1), blank(2)]; renderDayRows(); });
   $("#dayruns").addEventListener("change", (e) => { state.dayRuns = +e.target.value; dayEstimate(); });
   $("#daystepper").addEventListener("click", (e) => { const li = e.target.closest("li.done"); if (li) paneTo(+li.dataset.s); });
   $$("#dayform [data-next]").forEach((b) => b.addEventListener("click", () => { if (state.dayStep === 1 && !validateJunction()) return; if (state.dayStep === 2 && !validateTraffic()) return; paneTo(state.dayStep + 1); }));
+  $("#savedmore").addEventListener("click", (e) => { $$("#savedlist li[hidden]").forEach((li) => { li.hidden = false; }); e.target.hidden = true; });
+  $("#savedlist").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openPlan(b.dataset.open); });
   $$("#dayform [data-back]").forEach((b) => b.addEventListener("click", () => paneTo(state.dayStep - 1)));
   $("#startDay").addEventListener("click", startDay);
 }
+/* the plan's id lives in the address (#plan=...), so a refresh or a bookmark brings the same plan back */
+const planHash = (id) => history.replaceState(null, "", id ? "#plan=" + id : location.pathname + location.search);
 async function startDay() {
   showErr("dayerr", ""); $("#dayresult").hidden = true;
   let run;
   try {
-    run = await api("/api/day", { body: { periods: state.day, phases: state.t.phases, current_green: state.t.green, mix_pct: state.t.mix, turns_pct: state.t.turns, episodes: state.dayRuns } });
+    run = await api("/api/day", { body: { junction_name: $("#junctionName").value, prepared_by: $("#preparedBy").value, periods: state.day.map((p) => ({ ...p, rates: Object.fromEntries(DAY_ORDER.map((a) => [a, +p.rates[a] || 0])) })), phases: state.t.phases, current_green: state.t.green, mix_pct: state.t.mix, turns_pct: state.t.turns, episodes: state.dayRuns } });
   } catch (e) { showErr("dayerr", e.message); toast("Could not start: " + e.message); return; }
-  $("#dayform").hidden = true; $("#dayrunning").hidden = false; $("#daybar").style.width = "4%"; $("#daytext").textContent = "Starting…";
-  const began = Date.now();
+  planHash(run.id); watchDay(run.id, true);
+}
+function watchDay(id, fresh) {
+  $("#dayform").hidden = true; $("#dayresult").hidden = true; $("#dayrunning").hidden = false; $("#daybar").style.width = "4%"; $("#daytext").textContent = "Starting…";
+  const began = Date.now(), minutes = Math.max(1, Math.round((10 + (state.dayRuns * 3 + 6 * 4) * 1.7 * Math.ceil(state.day.length / 5)) / 60));
+  clearInterval(state.dayPoll);
   const tick = async () => {
-    let r; try { r = await api("/api/day/" + run.id); } catch (e) { clearInterval(state.dayPoll); toast(e.message); return; }
+    let r;
+    try { r = await api("/api/day/" + id); }
+    catch (e) {
+      clearInterval(state.dayPoll); planHash(""); $("#dayrunning").hidden = true; $("#dayform").hidden = false; paneTo(1);
+      toast(fresh ? e.message : "That saved plan is no longer available. You can run it again.", 8000); return;
+    }
     if (r.state === "running") {
       $("#daybar").style.width = Math.max(4, (r.finished / r.total) * 100) + "%";
-      $("#daytext").textContent = `${r.finished} of ${r.total} parts of the day finished · ${Math.round((Date.now() - began) / 1000)} seconds so far.`;
+      $("#daytext").textContent = `${r.finished} of ${r.total} parts of the day finished · ${Math.round((Date.now() - began) / 1000)} seconds so far. The bar moves each time a part of the day is finished, so it can stay still for a while${fresh ? ` (about ${minutes} minute${minutes > 1 ? "s" : ""} in all, longer if the computer is busy)` : ""}.`;
     } else {
       clearInterval(state.dayPoll); $("#dayrunning").hidden = true;
-      if (r.state === "done") renderDay(r);
-      else { $("#dayform").hidden = false; paneTo(3); showErr("dayerr", "Something went wrong. Try again."); toast("Something went wrong: " + (r.message || "unknown error").split("\n").pop(), 9000); }
+      if (r.state === "done") { state.dayId = id; renderDay(r); }
+      else { planHash(""); $("#dayform").hidden = false; paneTo(3); showErr("dayerr", "Something went wrong. Try again."); toast("Something went wrong: " + (r.message || "unknown error").split("\n").pop(), 9000); }
     }
   };
-  state.dayId = run.id; state.dayPoll = setInterval(tick, 2000); tick();
+  state.dayId = id; state.dayPoll = setInterval(tick, 2000); tick();
 }
+/* saved plans: the ones already run, newest first */
+async function loadSavedPlans() {
+  let list = [];
+  try { list = (await api("/api/days")).plans; } catch (_) { /* the list is a convenience; the form still works without it */ }
+  state.savedCount = list.length; showSaved();
+  $("#savedlist").innerHTML = "";
+  list.forEach((pl, k) => {
+    const li = el("li", {}, `<div><b></b><span class="muted"></span><p class="hint"></p></div><button class="ghost" data-open="${pl.id}">Open</button>`);
+    $("b", li).textContent = pl.title;
+    $(".muted", li).textContent = [pl.created, `${pl.parts} parts of the day`, pl.prepared_by && "by " + pl.prepared_by].filter(Boolean).join(" · ");
+    $(".hint", li).textContent = pl.headline;
+    $("button", li).setAttribute("aria-label", `Open the saved plan for ${pl.title}`);
+    if (k >= SAVED_SHOWN) li.hidden = true;
+    $("#savedlist").append(li);
+  });
+  const more = $("#savedmore"); more.hidden = list.length <= SAVED_SHOWN; more.textContent = `Show ${list.length - SAVED_SHOWN} older plans`; more.setAttribute("aria-expanded", "false");
+}
+const SAVED_SHOWN = 5;
+/* the list belongs to the first step only, so it never pushes the traffic table down */
+function showSaved() { $("#savedplans").hidden = !(state.savedCount && state.dayStep === 1); }
+function openPlan(id) { goStep(5); planHash(id); watchDay(id, false); }
+
 const lessText = (v) => (Math.round(v) === 0 ? "no change" : v < 0 ? `${Math.round(-v)}% less` : `${Math.round(v)}% more`);
 const pillFor = (v) => `<span class="pill ${Math.round(v) < 0 ? "good" : Math.round(v) > 0 ? "bad" : "flat"}">${lessText(v)}</span>`;
 function greenBar(p) {
-  const phases = phaseList();
+  const phases = phaseList(state.viewLayout);
   return `<div class="greenbar" aria-hidden="true">${p.retimed.green_seconds.map((v, i) => `<i style="flex:${v};background:${ROAD_COLOR[phases[i].key] || "var(--data-current)"}"><span>${phases[i].label[0]} ${Math.round(v)}</span></i>`).join("")}</div>`;
 }
 function niceMax(v) { const raw = v * 1.1 / 4, pow = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / pow, step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow; return { step, max: step * 4 }; }
@@ -620,7 +703,7 @@ function waitChart(a) {
   return o + "</svg>";
 }
 function renderDay(r) {
-  const a = r.advice, root = $("#dayresult"), s = a.summary, phases = phaseList();
+  const a = r.advice, root = $("#dayresult"), s = a.summary; state.viewLayout = a.layout; const phases = phaseList(a.layout);
   const changed = a.periods.filter((p) => p.without_detectors.choice !== "current").length, nd = s.change_without_detectors_pct, wd = s.change_with_detectors_pct;
   const sensorsHelp = wd < nd - 5;
   const rows = a.periods.map((p) => {
@@ -654,7 +737,7 @@ function renderDay(r) {
   $("#resultlead").innerHTML = changed === 0 ? "<b>Your current timing is already fine</b> for this traffic in every part of the day."
     : `<b>Change the timing in ${changed} of ${a.periods.length} parts of the day.</b> A new timer alone gives about ${Math.round(-nd)}% less waiting over the day` + (sensorsHelp ? `, and about ${Math.round(-wd)}% with vehicle sensors.` : ".");
   $$("tbody tr", $("#p-rec")).forEach((tr, i) => { $(".cell-title", tr).textContent = a.periods[i].label; $(".hrs", tr).textContent = a.periods[i].hours || ""; });
-  $("#editDay").addEventListener("click", () => { root.hidden = true; $("#dayform").hidden = false; $("#step5 .page-header h1").textContent = "Plan the day"; $("#step5 .page-header p").textContent = "Traffic changes through the day, so one timing is rarely right all day. Answer a few questions and get a recommended timing for each part of the day."; paneTo(3); });
+  $("#editDay").addEventListener("click", () => { planHash(""); loadSavedPlans(); root.hidden = true; $("#dayform").hidden = false; $("#step5 .page-header h1").textContent = "Plan the day"; $("#step5 .page-header p").textContent = "Traffic changes through the day, so one timing is rarely right all day. Answer a few questions and get a recommended timing for each part of the day."; paneTo(3); });
   const tabs = $$('[role=tab]', root), show = (k) => tabs.forEach((t, i) => { const on = i === k; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; $("#" + t.getAttribute("aria-controls")).hidden = !on; });
   tabs.forEach((t, i) => { t.addEventListener("click", () => show(i)); t.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const k = (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length; show(k); tabs[k].focus(); } }); });
   renderImpactForm($("#p-imp"), r, a);
@@ -662,7 +745,7 @@ function renderDay(r) {
   $("#step5 .page-header h1").textContent = "Your recommendations"; $("#step5 .page-header p").textContent = "Tested on simulated traffic for each part of the day. Use the second tab to check, after you apply it, whether it worked.";
 }
 function renderImpactForm(panel, r, a) {
-  panel.innerHTML = `<p class="hint impact-help">Come back here once the new timing has been running for a few days. Every few minutes, count the vehicles stopped at a red on all four roads together, at the same hours before and after the change. Take at least 5 counts each time (10 or more is better) for each part of the day you changed, and separate the numbers with commas.</p>
+  panel.innerHTML = `<p class="hint impact-help">Come back here once the new timing has been running for at least a week. Every few minutes, count the vehicles stopped at a red on all four roads together, at the same hours before and after the change. Take at least 5 counts each time (10 or more is better) for each part of the day you changed, and separate the numbers with commas.</p>
     <div class="card"><div class="card-head"><h3>What did you apply?</h3><div class="seg" id="appliedwhat" role="group" aria-label="What did you apply?"><button data-v="without_detectors" class="on">The timer change only</button><button data-v="with_detectors">Smart timing with sensors</button></div></div>
       <div class="table-wrap"><table class="impact-grid" id="impacttable"><thead><tr><th scope="col">Part of the day</th><th scope="col">Counts before the change</th><th scope="col">Counts after the change</th><th scope="col">Vehicles / hour after <small>(optional)</small></th></tr></thead><tbody></tbody></table></div>
       <div class="actions-row"><button class="cta" id="checkImpact">Check against the prediction</button><span class="field-error" id="impacterr" role="alert"></span></div></div>
@@ -701,3 +784,21 @@ bindDay();
 bindTraffic(); bindCompare(); bindEval(); bindTrain(); buildTrio();
 loadAgents().catch((e) => toast("Could not load the agents: " + e.message));
 goStep(0);
+{ const m = /^#plan=([a-f0-9]{6,32})$/.exec(location.hash); if (m) openPlan(m[1]); }
+
+
+/* ───────────── accessibility helpers ───────────── */
+function syncA11y() {
+  $$(".seg > button").forEach((b) => b.setAttribute("aria-pressed", b.classList.contains("on") ? "true" : "false"));
+  $$(".bar").forEach((bar) => {
+    const i = $("i", bar); if (!i) return;
+    bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", String(Math.round(parseFloat(i.style.width) || 0)));
+    const owner = bar.closest(".card, #dayrunning"); const h = owner && $("h3", owner);
+    if (!bar.getAttribute("aria-label")) bar.setAttribute("aria-label", h ? h.textContent : "Progress");
+  });
+  ["daytext", "evaltext", "trtext", "watchtext"].forEach((id) => { const e = document.getElementById(id); if (e) { e.setAttribute("aria-live", "polite"); e.setAttribute("role", "status"); } });
+  $$("#substeps button[disabled]").forEach((b) => { b.title = "Finish the earlier step first"; });
+}
+new MutationObserver(syncA11y).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "disabled"] });
+syncA11y();

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to the main content</a>
 <div class="app">
 <aside class="sidebar">
   <div class="brand">
@@ -24,11 +25,12 @@
     <button data-step="2" disabled><b>2</b> Watch it run</button>
     <button data-step="3" disabled><b>3</b> Is it really better?</button>
     <button data-step="4" disabled><b>4</b> Train an agent <small>(optional)</small></button>
+    <p class="hint" id="subnavhint">Each step unlocks when the one before it is done.</p>
   </div>
-  <p class="side-note">Advice from a simulation. An engineer should review it before anything changes at a junction.</p>
+  <p class="side-note">Advice from a simulation. An engineer should review it before anything changes at a junction. <a href="#how-we-tested" data-goto="6">How we tested this</a></p>
 </aside>
 
-<main>
+<main id="main" tabindex="-1">
   <!-- 0 ─ home -->
   <section id="step0" class="step show">
     <header class="page-header">
@@ -62,7 +64,7 @@
         <div class="tile"><span class="tile-label">Less waiting, timer change only</span><span class="tile-value">39%</span><span class="tile-sub">no vehicle sensors needed</span></div>
         <div class="tile"><span class="tile-label">Less waiting, with vehicle sensors</span><span class="tile-value">56%</span><span class="tile-sub">smart timing where it clearly helps</span></div>
       </div>
-      <p class="hint" style="margin-top:var(--space-3)">Simulation results against a 40 s-per-road timing, with every green at least 15 s so pedestrians can cross (<code>docs/results_day_plan.md</code>). A real junction may differ.</p>
+      <p class="hint" style="margin-top:var(--space-3)">Simulation results against a 40 s-per-road timing, with every green at least 15 s so pedestrians can cross . A real junction may differ. <a href="#how-we-tested" data-goto="6">How we tested this and what it cannot tell you</a></p>
     </div>
   </section>
 
@@ -192,6 +194,32 @@
     <div id="trainresult" hidden></div>
   </section>
 
+  <!-- 6 ─ how we tested this -->
+  <section id="step6" class="step">
+    <header class="page-header">
+      <h1>How we tested this, and what it cannot tell you</h1>
+      <p>Everything Signal Studio shows comes from a computer model of a junction, not from measurements at your junction. This page says what was checked and what was not.</p>
+    </header>
+    <div class="results-grid">
+      <div class="card"><h3>What was checked</h3><ul class="checklist">
+        <li><span aria-hidden="true">✓</span><span><b>The model:</b> the SUMO traffic simulator, with a single four-way junction, one lane on each road, and your timing run against the same random traffic as each alternative.</span></li>
+        <li><span aria-hidden="true">✓</span><span><b>Recommendations on new traffic:</b> 8 random days (32 parts of the day) that the advisor had not seen. Every change it recommended beat today's timing, and the savings it claimed matched what was measured again on fresh runs.</span></li>
+        <li><span aria-hidden="true">✓</span><span><b>Average saving:</b> 39% less waiting from a timer change and 56% with vehicle sensors, against a timing of 40 s green per road, with every green at least 15 s. If your current timing is already good the saving will be smaller.</span></li>
+        <li><span aria-hidden="true">✓</span><span><b>Luck:</b> each option is run many times (10 to 100). A result is only called better when it is unlikely to be luck and is big enough to matter.</span></li>
+      </ul></div>
+      <div class="card"><h3>What was not checked</h3><ul class="checklist warn">
+        <li><span aria-hidden="true">!</span><span><b>Real counts:</b> the model has not been compared with counts taken at a junction in Kathmandu.</span></li>
+        <li><span aria-hidden="true">!</span><span><b>Assumptions:</b> the mix of vehicles (motorcycles 62%, cars 22%, buses 8%, light goods 8%) and the share turning left and right are starting guesses, not a survey. Change them to match your junction.</span></li>
+        <li><span aria-hidden="true">!</span><span><b>Left out of the model:</b> pedestrians and crossings, buses stopping, more than one lane, turning lanes, neighbouring junctions, traffic police directing by hand, accidents and weather.</span></li>
+        <li><span aria-hidden="true">!</span><span><b>Each part of the day on its own:</b> every part is simulated for 30 minutes with steady traffic.</span></li>
+      </ul></div>
+    </div>
+    <div class="card" style="margin-top:var(--space-4)"><h3>How you can check it yourself</h3>
+      <p>After you apply a recommendation, count the vehicles stopped at a red, before and after the change, at the same hours. Enter the counts under "Did it work?" on the result of a saved plan. It compares them with the prediction and tells you plainly if the change did not help or made things worse.</p>
+      <div class="actions-row"><button class="cta" data-goto="5">Plan the day</button><button class="ghost big" data-goto="0">Back to the start</button></div>
+    </div>
+  </section>
+
   <!-- 5 ─ plan the day -->
   <section id="step5" class="step">
     <header class="page-header">
@@ -200,6 +228,12 @@
     </header>
 
     <div id="dayform">
+      <div class="card saved" id="savedplans" hidden>
+        <h3>Your saved plans</h3>
+        <p class="hint">Plans you have already run stay here, so you can open one again, for example to enter your counts after the change.</p>
+        <ul class="saved-list" id="savedlist"></ul>
+        <button class="ghost" id="savedmore" hidden aria-controls="savedlist"></button>
+      </div>
       <ol class="stepper" id="daystepper" aria-label="Progress">
         <li data-s="1"><span class="dot">1</span><span class="lbl">Your junction</span></li>
         <li data-s="2"><span class="dot">2</span><span class="lbl">Traffic through the day</span></li>
@@ -210,6 +244,14 @@
         <div class="form-grid">
           <div class="card">
             <div class="form-col">
+              <fieldset>
+                <legend>About this junction <span class="opt">(optional)</span></legend>
+                <div class="details">
+                  <label for="junctionName">Junction name<input id="junctionName" maxlength="80" autocomplete="off" placeholder="For example: Ratna Park junction"></label>
+                  <label for="preparedBy">Prepared by<input id="preparedBy" maxlength="80" autocomplete="off" placeholder="Your name or office"></label>
+                </div>
+                <p class="hint">Shown at the top of the report and in your saved plans.</p>
+              </fieldset>
               <fieldset>
                 <legend>How do the lights work today?</legend>
                 <div class="seg" id="daylayout" role="group" aria-label="How the lights run">
