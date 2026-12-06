@@ -327,9 +327,19 @@ class TraciEnv:
             len(traci.simulation.getPendingVehicles()) if "backlog" in self.state_cfg["features"] else 0.0
         )
         vehicles = self.approach_vehicle_counts() if "vehicles" in self.state_cfg["features"] else None
+        bands = self._approach_bands() if "bands" in self.state_cfg["features"] else None
         return features.build_state(
-            self.state_cfg, queues, waits, self._action, self._phase_elapsed, self.n_actions, backlog, vehicles
+            self.state_cfg, queues, waits, self._action, self._phase_elapsed, self.n_actions, backlog, vehicles, bands
         )
+
+    def _approach_bands(self) -> list:
+        """Per approach, which distance bands from the stop line hold a vehicle."""
+        out = []
+        for a in self.approaches:
+            edge = a["incoming_edge"]
+            length = traci.lane.getLength(f"{edge}_0")
+            out.append(features.band_occupancy([length - traci.vehicle.getLanePosition(v) for v in traci.edge.getLastStepVehicleIDs(edge)]))
+        return out
 
     def close(self):
         if self._connected:

@@ -221,3 +221,29 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_band_occupancy_marks_the_bands_that_hold_a_vehicle():
+    assert list(features.band_occupancy([])) == [0.0] * len(features.BAND_EDGES)
+    cells = features.band_occupancy([2.0, 6.9, 30.0, 95.0, 400.0])        # two at the line, one at 28-40, two beyond 60 m
+    assert list(cells) == [1, 0, 0, 0, 1, 0, 1]
+    assert list(features.band_occupancy([7.0, 7.1])) == [1, 1, 0, 0, 0, 0, 0]     # a band includes its far edge
+
+
+def test_bands_feature_is_sized_and_placed_in_the_state():
+    cfg = features.state_config({"state": {"features": ["queue", "bands", "phase"]}})
+    bands = [features.band_occupancy([3.0]), features.band_occupancy([50.0]), features.band_occupancy([]), features.band_occupancy([99.0])]
+    s = features.build_state(cfg, [1, 2, 3, 4], [0] * 4, 1, 0, 2, bands=bands)
+    n = len(features.BAND_EDGES)
+    assert len(s) == features.state_size(cfg, 4, 2) == 4 + 4 * n + 2
+    assert list(s[4:4 + n]) == [1, 0, 0, 0, 0, 0, 0] and s[4 + n + 5] == 1 and s[4 + 3 * n + n - 1] == 1
+    # without readings the cells are zeros of the right size, so the layout never shifts
+    assert len(features.build_state(cfg, [1, 2, 3, 4], [0] * 4, 0, 0, 2)) == len(s)
+
+
+def test_density_rule_finds_its_columns_when_bands_are_in_the_state():
+    from traffic_drl.baseline import DensityActuatedAgent
+    cfg = {"state": {"features": ["bands", "queue", "phase", "phase_elapsed"], "queue_scale": 10.0},
+           "approaches": [{"name": n, "incoming_edge": f"{n}_in"} for n in ("east", "north", "west", "south")]}
+    agent = DensityActuatedAgent.from_config(cfg)
+    assert agent.queue_idx == 4 * len(features.BAND_EDGES) and agent.phase_idx == agent.queue_idx + 4

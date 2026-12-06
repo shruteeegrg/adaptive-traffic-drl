@@ -57,7 +57,7 @@ class DensityActuatedAgent:
         plan = config.get("phase_plan")
         n_app, n_act = len(names), (len(plan) if plan else 2)
         sizes = {"queue": n_app, "waiting_time": n_app, "phase": n_act, "phase_elapsed": 1, "backlog": 1,
-                 "vehicles": n_app}
+                 "vehicles": n_app, "bands": n_app * len(features.BAND_EDGES)}
         offsets, pos = {}, 0
         for f in feats:
             offsets[f] = pos

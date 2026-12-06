@@ -143,6 +143,7 @@ def build_parser() -> argparse.ArgumentParser:
     day.add_argument("--spec", required=True, help="Day spec YAML (see traffic_drl.intake.build_day)")
     day.add_argument("--episodes", type=int, default=30, help="Test runs per option and period (default 30; under 30 is preliminary)")
     day.add_argument("--tune-episodes", type=int, default=5, help="Selection runs per candidate plan (default 5)")
+    day.add_argument("--tune-rule", action="store_true", help="Also tune the smart timing's settings for each part of the day's own traffic (slower; adopted only if it clearly beats the defaults on separate runs)")
     day.add_argument("--min-green", type=float, default=15.0,
                      help="Shortest green any road may get, in seconds (default 15: enough for pedestrians to cross a 7 m road)")
     day.add_argument("--workers", type=int, default=None, help="Periods simulated at once (default: up to 6)")
@@ -596,7 +597,7 @@ def _advise_day(args) -> int:
         return 2
     config = built["config_yaml"] or "configs/dqn_v_dqfd.yaml"
     advice = dayplan.advise_day(built, args.out_dir, config, episodes=args.episodes, tune_episodes=args.tune_episodes,
-                                workers=args.workers, min_green=args.min_green,
+                                workers=args.workers, min_green=args.min_green, tune_rule=args.tune_rule,
                                 meta={"title": args.title, "prepared_by": args.prepared_by})
     path = report.write_day_report(advice, os.path.join(args.out_dir, "report.html"))
     print(advice["headline"])

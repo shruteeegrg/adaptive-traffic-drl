@@ -12,6 +12,10 @@ State features (choose/order in `state.features`):
   phase_elapsed seconds since the last phase switch       (1)
   backlog       vehicles waiting outside to enter         (1)
   vehicles      all vehicles on each approach, moving ones included, as a detector counts   (n_approaches)
+  bands         where the vehicles are: per approach, 1 if any vehicle is in each distance band from the stop line
+                (0-7, 7-14, 14-21, 21-28, 28-40, 40-60, 60-100 m), so the agent can tell a short queue at the line
+                from a platoon still arriving (the distance-band idea of Vidali's DQN traffic-light project)
+                                                                                      (n_approaches * len(BAND_EDGES))
 Each group is divided by its scale so values sit near [0, 1], which
 keeps neural-net training stable.
 
@@ -43,7 +47,19 @@ DEFAULT_REWARD = {
     "switch_penalty": 0.0,
     "reward_scale": 1.0,
 }
-KNOWN_FEATURES = ("queue", "waiting_time", "phase", "phase_elapsed", "backlog", "vehicles")
+KNOWN_FEATURES = ("queue", "waiting_time", "phase", "phase_elapsed", "backlog", "vehicles", "bands")
+BAND_EDGES = (7.0, 14.0, 21.0, 28.0, 40.0, 60.0, 100.0)    # metres from the stop line; the last band is "100 m and further"
+
+
+def band_occupancy(distances) -> np.ndarray:
+    """Binary occupancy of the distance bands for one approach, given each vehicle's distance (m) to the stop line."""
+    cells = np.zeros(len(BAND_EDGES), dtype=np.float32)
+    for d in distances:
+        for i, edge in enumerate(BAND_EDGES):
+            if d <= edge or i == len(BAND_EDGES) - 1:
+                cells[i] = 1.0
+                break
+    return cells
 
 
 def state_config(config: dict) -> dict:
@@ -60,12 +76,13 @@ def reward_config(config: dict) -> dict:
 
 def state_size(cfg: dict, n_approaches: int, n_actions: int) -> int:
     sizes = {"queue": n_approaches, "waiting_time": n_approaches,
-             "phase": n_actions, "phase_elapsed": 1, "backlog": 1, "vehicles": n_approaches}
+             "phase": n_actions, "phase_elapsed": 1, "backlog": 1, "vehicles": n_approaches,
+             "bands": n_approaches * len(BAND_EDGES)}
     return sum(sizes[f] for f in cfg["features"])
 
 
 def build_state(cfg: dict, queues, waits, action: int, phase_elapsed: float, n_actions: int,
-                backlog: float = 0.0, vehicles=None) -> np.ndarray:
+                backlog: float = 0.0, vehicles=None, bands=None) -> np.ndarray:
     parts = []
     for f in cfg["features"]:
         if f == "queue":
@@ -83,6 +100,9 @@ def build_state(cfg: dict, queues, waits, action: int, phase_elapsed: float, n_a
         elif f == "vehicles":
             counts = np.zeros(len(queues)) if vehicles is None else np.asarray(vehicles)
             parts.append(np.asarray(counts, dtype=np.float32) / cfg["vehicle_scale"])
+        elif f == "bands":
+            parts.append(np.zeros(len(queues) * len(BAND_EDGES), dtype=np.float32) if bands is None
+                         else np.concatenate([np.asarray(b, dtype=np.float32) for b in bands]))
     return np.concatenate(parts).astype(np.float32)
 
 

@@ -16,7 +16,7 @@ Cohen's d, and a verdict that needs BOTH statistical and practical significance:
   small            p < 0.05 but the change is below the practical threshold
   tie              not significant
 
-Controller specs:  fixed[:GREEN_SECONDS]   actuated[:min=10,max=60,gap=0,ratio=4]   dqn:PATH[@CONFIG]
+Controller specs:  fixed[:GREEN_SECONDS]   actuated[:min=10,max=60,gap=0,ratio=4]   dqn:PATH[@CONFIG]   hybrid:PATH[|mode=band][|min=5,max=40,gap=1,ratio=1.5]
 and an optional label:  NAME=SPEC.  A DQN trained with a different state design (for example the 15-input
 configs/dqn_v.yaml) is given its own config after an @:  v=dqn:checkpoints/v.npz@configs/dqn_v.yaml
 """
@@ -36,9 +36,9 @@ def parse_controller(spec: str):
     """'label=kind:arg' -> (label, kind, arg). The label defaults to the spec itself."""
     label, _, rest = spec.partition("=") if "=" in spec.split(":")[0] else ("", "", spec)
     kind, _, arg = rest.partition(":")
-    if kind not in ("fixed", "actuated", "dqn"):
+    if kind not in ("fixed", "actuated", "dqn", "hybrid"):
         raise ValueError(f"unknown controller '{kind}' in '{spec}'; use fixed, actuated or dqn")
-    if kind == "dqn" and not arg:
+    if kind in ("dqn", "hybrid") and not arg:
         raise ValueError("dqn needs a checkpoint, e.g. dqn:checkpoints/dqn_final.npz")
     return (label or spec), kind, arg
 
@@ -66,11 +66,30 @@ def build_agent(kind: str, arg: str, config: dict, env):
         return DensityActuatedAgent.from_config(config, **params).attach(env)
     from traffic_drl.agent import DQNAgent
 
+    mode, rule_params = "guard", {}
+    if kind == "hybrid":
+        # hybrid:PATH[|mode=band][|min=5,max=40,gap=1,ratio=1.5]  (rule settings default to the density rule's)
+        arg, *opts = arg.split("|")
+        aliases = {"min": "min_green", "max": "max_green", "gap": "gap_queue", "ratio": "ratio"}
+        for o in opts:
+            for item in filter(None, o.split(",")):
+                k, _, v = item.partition("=")
+                if k == "mode":
+                    mode = v
+                elif k in aliases:
+                    rule_params[aliases[k]] = float(v)
+                else:
+                    raise ValueError(f"unknown hybrid option '{k}'")
     agent = DQNAgent.from_config(config, state_dim=env.state_size, n_actions=env.n_actions)
     try:
         agent.load(arg)
     except (OSError, ValueError) as e:
         raise SystemExit(f"cannot load checkpoint {arg}: {e}\n(is --config the config this checkpoint was trained with?)")
+    if kind == "hybrid":
+        from traffic_drl.baseline import DensityActuatedAgent, HybridAgent
+
+        rule = DensityActuatedAgent.from_config(config, **{"min_green": 5.0, "max_green": 40.0, "gap_queue": 1.0, "ratio": 1.5, **rule_params})
+        return HybridAgent(rule, agent, mode).attach(env)
     return agent
 
 
