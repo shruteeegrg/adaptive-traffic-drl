@@ -245,7 +245,7 @@ function drawJunction(dt) {
   if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const g = J.ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   const cx = w / 2, cy = h / 2, rw = Math.min(w, h) * 0.17, lane = rw * 0.26;
-  g.fillStyle = "#6b7378"; g.fillRect(0, cy - rw, w, rw * 2); g.fillRect(cx - rw, 0, rw * 2, h);
+  g.fillStyle = "#26364b"; g.fillRect(0, cy - rw, w, rw * 2); g.fillRect(cx - rw, 0, rw * 2, h);
   g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 2; g.setLineDash([10, 9]);
   [[0, cy, cx - rw, cy], [cx + rw, cy, w, cy], [cx, 0, cx, cy - rw], [cx, cy + rw, cx, h]].forEach(([a, b, x, y]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); });
   g.setLineDash([]);
@@ -272,8 +272,8 @@ function drawJunction(dt) {
 /* ───────────── step 2: live comparison ───────────── */
 function buildTrio() {
   $("#trio").innerHTML = activeControllers().map((c) => `
-    <div class="ctl" id="ctl-${c.key}" style="--accent:${c.color}">
-      <div class="ctl-top"><h2><i></i>${c.name}</h2></div>
+    <div class="ctl${c.key === "dqn" ? " star" : ""}" id="ctl-${c.key}" style="--accent:${c.color}">
+      ${c.key === "dqn" ? '<span class="own">Our agent</span>' : ""}<div class="ctl-top"><h2><i></i>${c.name}</h2></div>
       <p class="sub">${c.key === "fixed" ? `Green ${planText().greens} s, always.` : c.sub}</p>
       <div class="hero"><b data-m="delta" class="${c.key === "fixed" ? "base" : ""}">${c.key === "fixed" ? "Baseline" : "–"}</b><span>${c.key === "fixed" ? "the one to beat" : "vs Fixed Timer"}</span><span class="badge" hidden>Fewest waiting</span></div>
       <div class="lamps"><div class="lamp">Waiting to start</div></div>
@@ -321,17 +321,18 @@ function drawWaitChart(series, total) {
   const maxY = Math.max(10, ...activeControllers().flatMap((c) => series[c.key].map((p) => p.w))) * 1.1, maxX = (total || 1800) / 60;
   const x = (m) => L + (W - L - R) * m / maxX, y = (v) => H - B - (H - T - B) * v / maxY;
   let o = "";
-  for (let i = 0; i <= 4; i++) { const v = maxY * i / 4; o += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e9e7"/><text x="${L - 8}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="#5d6b78">${Math.round(v)}</text>`; }
-  for (let m = 0; m <= maxX; m += maxX > 20 ? 5 : 2.5) o += `<text x="${x(m)}" y="${H - 28}" font-size="12" text-anchor="middle" fill="#5d6b78">${m}</text>`;
-  o += `<text x="${(L + W - R) / 2}" y="${H - 6}" font-size="12" text-anchor="middle" fill="#5d6b78">simulated minutes</text>`;
-  activeControllers().forEach((c) => { const pts = series[c.key]; if (pts.length) o += `<polyline fill="none" stroke="${c.color}" stroke-width="2.4" stroke-linejoin="round" points="${pts.map((p) => x(p.t / 60).toFixed(1) + "," + y(p.w).toFixed(1)).join(" ")}"/>`; });
+  for (let i = 0; i <= 4; i++) { const v = maxY * i / 4; o += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#21334f"/><text x="${L - 8}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="#8c9bb2">${Math.round(v)}</text>`; }
+  for (let m = 0; m <= maxX; m += maxX > 20 ? 5 : 2.5) o += `<text x="${x(m)}" y="${H - 28}" font-size="12" text-anchor="middle" fill="#8c9bb2">${m}</text>`;
+  o += `<text x="${(L + W - R) / 2}" y="${H - 6}" font-size="12" text-anchor="middle" fill="#8c9bb2">simulated minutes</text>`;
+  activeControllers().forEach((c) => { const pts = series[c.key]; if (pts.length) o += `<polyline fill="none" stroke="${c.color}" stroke-width="${c.key === "dqn" ? 3.6 : 2}" stroke-linejoin="round" points="${pts.map((p) => x(p.t / 60).toFixed(1) + "," + y(p.w).toFixed(1)).join(" ")}"/>`; });
   $("#wait").innerHTML = o;
 }
 function verdictText(fin) {
   const f = fin.fixed.mean_total_waiting, r = fin.rule.mean_total_waiting, d = fin.dqn ? fin.dqn.mean_total_waiting : null, pct = (a, b) => Math.round(Math.abs(a - b) / Math.max(b, 1e-9) * 100);
   if (f < 0.5 && r < 0.5) return "<p><b>Light traffic:</b> every timing kept vehicles moving.</p>";
   const say = (name, x) => `<b>${name}</b> ${x < f * 0.95 ? `${pct(x, f)}% fewer waiting` : x > f * 1.05 ? `${pct(x, f)}% more waiting` : "level"}`;
-  let s = `Against ${CTRL_SHORT.fixed}: ${say(CTRL_SHORT.rule, r)}${d !== null ? " · " + say(CTRL_SHORT.dqn, d) : ""}.`;
+  const agentFirst = d !== null ? `${say(CTRL_SHORT.dqn, d)}, ${say(CTRL_SHORT.rule, r).replace(/^<b>/, "<b>")}` : say(CTRL_SHORT.rule, r);
+  let s = `Against ${CTRL_SHORT.fixed}: ${agentFirst}.`;
   if (d !== null) s += Math.abs(d - r) < Math.max(0.05 * r, 2) ? ` The agent and Density Based are level.` : d < r ? ` The agent beat Density Based by ${pct(d, r)}%.` : ` Density Based beat the agent by ${pct(d, r)}%.`;
   return `<p>${s}</p><small>One run can be lucky. Next: test it 30 times.</small>`;
 }
@@ -412,12 +413,12 @@ function barChart(evidence, recommended) {
   let o = `<svg viewBox="0 0 ${left + width + 60} ${H}" width="100%" role="img" aria-label="Mean vehicles waiting with 95% confidence interval">`;
   evidence.forEach((e, i) => {
     const y = 6 + i * row, ci = e.ci95 || 0, bold = e.controller === recommended ? ' font-weight="700"' : "";
-    o += `<text x="${left - 10}" y="${y + 18}" text-anchor="end" font-size="14"${bold} fill="#12202e">${label(e.controller)}</text>`;
+    o += `<text x="${left - 10}" y="${y + 18}" text-anchor="end" font-size="14"${bold} fill="#e8edf5">${label(e.controller)}</text>`;
     o += `<rect x="${left}" y="${y}" width="${x(e.mean_waiting) - left}" height="26" rx="4" fill="${color(e.controller)}"/>`;
-    o += `<line x1="${x(Math.max(e.mean_waiting - ci, 0))}" x2="${x(e.mean_waiting + ci)}" y1="${y + 13}" y2="${y + 13}" stroke="#12202e" stroke-width="2"/>`;
-    o += `<text x="${x(e.mean_waiting + ci) + 8}" y="${y + 18}" font-size="14" fill="#12202e">${num(e.mean_waiting)}</text>`;
+    o += `<line x1="${x(Math.max(e.mean_waiting - ci, 0))}" x2="${x(e.mean_waiting + ci)}" y1="${y + 13}" y2="${y + 13}" stroke="#e8edf5" stroke-width="2"/>`;
+    o += `<text x="${x(e.mean_waiting + ci) + 8}" y="${y + 18}" font-size="14" fill="#e8edf5">${num(e.mean_waiting)}</text>`;
   });
-  return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="#5d6b78">average vehicles waiting (lower is better; the black line shows the likely range)</text></svg>`;
+  return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="#8c9bb2">average vehicles waiting (lower is better; the line shows the likely range)</text></svg>`;
 }
 function pTxt(p) { return p === null || p === "" || p === undefined ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
 function baselineLine(b, evidence) {
@@ -486,7 +487,7 @@ function trainEstimate() {
 function sparkline(vals) {
   if (!vals.length) return ""; const W = 900, H = 140, L = 10, T = 8, B = 8, lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
   const x = (i) => L + (W - 2 * L) * i / Math.max(vals.length - 1, 1), y = (v) => H - B - (H - T - B) * (v - lo) / span;
-  return `<polyline fill="none" stroke="#2a78d6" stroke-width="2.4" stroke-linejoin="round" points="${vals.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ")}"/>`;
+  return `<polyline fill="none" stroke="#2a78d6" stroke-width="${c.key === "dqn" ? 3.6 : 2}" stroke-linejoin="round" points="${vals.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ")}"/>`;
 }
 async function startTrain() {
   $("#traincfg").hidden = true; $("#trainresult").hidden = true; $("#trainprogress").hidden = false; $("#trtitle").textContent = "Training…";
