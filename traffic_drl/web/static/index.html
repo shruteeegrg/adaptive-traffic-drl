@@ -78,10 +78,10 @@
       <div class="card stage">
         <div class="junction" id="junction">
           <canvas id="jc" aria-label="Illustration of vehicles arriving on the four roads"></canvas>
-          <div class="arm north"><label>North</label><div class="num"><button data-d="-50" aria-label="Fewer north">−</button><input id="r-north" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More north">+</button></div><small>vehicles / hour</small></div>
-          <div class="arm south"><label>South</label><div class="num"><button data-d="-50" aria-label="Fewer south">−</button><input id="r-south" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More south">+</button></div><small>vehicles / hour</small></div>
-          <div class="arm east"><label>East</label><div class="num"><button data-d="-50" aria-label="Fewer east">−</button><input id="r-east" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More east">+</button></div><small>vehicles / hour</small></div>
-          <div class="arm west"><label>West</label><div class="num"><button data-d="-50" aria-label="Fewer west">−</button><input id="r-west" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More west">+</button></div><small>vehicles / hour</small></div>
+          <div class="arm north"><label for="r-north">North</label><div class="num"><button data-d="-50" aria-label="Fewer north">−</button><input id="r-north" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More north">+</button></div><small>vehicles / hour</small></div>
+          <div class="arm south"><label for="r-south">South</label><div class="num"><button data-d="-50" aria-label="Fewer south">−</button><input id="r-south" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More south">+</button></div><small>vehicles / hour</small></div>
+          <div class="arm east"><label for="r-east">East</label><div class="num"><button data-d="-50" aria-label="Fewer east">−</button><input id="r-east" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More east">+</button></div><small>vehicles / hour</small></div>
+          <div class="arm west"><label for="r-west">West</label><div class="num"><button data-d="-50" aria-label="Fewer west">−</button><input id="r-west" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More west">+</button></div><small>vehicles / hour</small></div>
         </div>
         <p class="note">Illustration only: vehicle dots show the mix and the relative volume, not the signals.</p>
       </div>
@@ -92,7 +92,7 @@
             <button data-v="one_road_at_a_time">One road at a time</button><button data-v="pairs">Opposite roads together</button>
           </div>
           <p class="hint" id="layouthint"></p>
-          <h4>Current green time (seconds)</h4>
+          <h3>Current green time (seconds)</h3>
           <div class="greens" id="greens"></div>
           <p class="hint" id="cycle"></p>
         </div>

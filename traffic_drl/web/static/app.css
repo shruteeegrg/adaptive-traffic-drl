@@ -19,7 +19,7 @@
   --color-info: #1d4ed8; --color-info-light: #dbeafe;
   /* colour: data series */
   --data-current: #94a3b8; --data-timer: #2563eb; --data-sensors: #ea580c;
-  --road-east: #2563eb; --road-north: #16a34a; --road-west: #ca8a04; --road-south: #7c3aed;
+  --road-east: #2563eb; --road-north: #15803d; --road-west: #a16207; --road-south: #7c3aed;
   /* surfaces and text */
   --color-bg: #f8fafc; --color-surface: #ffffff; --color-surface-sunken: #f1f5f9; --color-inverse: #0f172a;
   --color-border: #e2e8f0; --color-border-strong: #cbd5e1;
@@ -285,7 +285,7 @@ input[type=range] { width: 100%; accent-color: var(--color-primary-700); }
 .gauge-read b { font-size: var(--text-2xl); font-variant-numeric: tabular-nums; }
 .gauge-read span { color: var(--color-text-secondary); }
 #advisories .adv { background: var(--color-warning-light); border: 1px solid #fde68a; border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); font-size: var(--text-sm); }
-#layoutcard h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); }
+#layoutcard h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); }
 #layoutcard .seg { margin-bottom: var(--space-3); }
 #layoutcard .greens { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #goDay { margin-top: var(--space-3); width: 100%; }
@@ -427,4 +427,24 @@ main:focus { outline: none; }
   .nav { flex-basis: 100%; margin-left: 0; overflow-x: visible; }
   .nav-item { flex: 1 1 0; justify-content: center; padding: var(--space-2); gap: var(--space-2); }
   .nav-item svg { display: none; }
+}
+
+/* the muted grey on the sunken background was 4.3:1; text must reach 4.5:1 */
+.stepper li { color: var(--color-text-secondary); }
+
+/* touch screens: every control is at least 44 px in both directions */
+@media (pointer: coarse) {
+  button, .nav-item, .subnav button, .seg button, .presets button, .skip, select, input:not([type=range]):not([type=checkbox]):not([type=radio]) { min-height: 44px; }
+  button, .skip { min-width: 44px; }
+  .num button { min-width: 44px; }
+  .num input { min-height: 44px; }
+  .daytable input { min-height: 44px; }
+  input[type=checkbox], input[type=radio] { width: 1.5rem; height: 1.5rem; }
+  input[type=range] { min-height: 44px; }
+  .stepper li { min-height: 44px; }
+}
+@media (pointer: coarse) {
+  button.ghost, button.ghost.icon, button.cta { height: auto; min-height: 44px; }
+  .daytable input[type=number] { min-width: 4rem; }
+  label:has(> input[type=checkbox]) { min-height: 44px; display: inline-flex; align-items: center; gap: var(--space-2); }
 }
