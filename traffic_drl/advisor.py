@@ -32,6 +32,8 @@ def limits(layout: str = layouts.DEFAULT_LAYOUT) -> list:
         "The density rule's settings were tuned on simulated traffic; a real junction may favour different settings, "
         "and the rule is a reference design to adapt to the controller you have, not a drop-in setting.",
         "A simulation compares controllers on the same assumed traffic. Check the result against real counts after rollout.",
+        "In this comparison the smart timing may give a road a green as short as 5 seconds and changes road more often than a "
+        "fixed timer. Check short greens against the time people need to cross. The day plan keeps every green at least 15 seconds.",
     ]
 
 

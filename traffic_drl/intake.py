@@ -198,13 +198,13 @@ def advisories(summary: dict, periods: list) -> list:
     notes = []
     load = summary["peak_load"]
     if load > 1.0:
-        notes.append(f"Demand exceeds what one lane per road can discharge (load {load:.2f} > 1). Queues will grow "
+        notes.append(f"Demand exceeds what one lane per road can discharge ({load * 100:.0f}% of capacity, over 100%). Queues will grow "
                      "under any controller; expect little difference between controllers.")
     elif load > 0.9:
-        notes.append(f"The junction is close to capacity (load {load:.2f}). Gains from a smarter signal are "
+        notes.append(f"The junction is close to capacity ({load * 100:.0f}% of what one lane per road can discharge). Gains from a smarter signal are "
                      "limited and results are sensitive to the traffic's randomness.")
     elif load < 0.15:
-        notes.append(f"Traffic is very light (load {load:.2f}). Almost any controller will keep vehicles moving.")
+        notes.append(f"Traffic is very light ({load * 100:.0f}% of what one lane per road can discharge). Almost any controller will keep vehicles moving.")
     if summary["minutes"] > 60:
         notes.append("The demand is longer than 60 minutes; the evaluation episode length in the config "
                      "(episode_length) must cover it or the tail of the demand is never simulated.")
@@ -302,15 +302,32 @@ def build_from_file(spec_path: str, out_dir: str = None) -> dict:
 MAX_PERIODS = 8
 
 
+MAX_PERIOD_HOURS = 16
+
+
+def _clock(text: str):
+    """Minutes since midnight for "07:00" (24:00 allowed as an end time); None when it is not a real time of day."""
+    h, m = (int(x) for x in str(text).strip().split(":"))
+    if not (0 <= m <= 59 and 0 <= h <= 24 and (h < 24 or m == 0)):
+        return None
+    return h * 60 + m
+
+
 def _hours(text) -> float:
-    """Length in hours of a period written like "07:00-10:00" (wraps past midnight); None when it cannot be read."""
+    """Length in hours of a period written like "07:00-10:00" (a period may wrap past midnight, like 22:00-06:00).
+    None when it cannot be read: not two real times of day, the same time twice, or longer than MAX_PERIOD_HOURS
+    (except 00:00-24:00, the whole day)."""
     try:
         start, end = str(text).split("-")
-        (h1, m1), (h2, m2) = (int(x) for x in start.strip().split(":")), (int(x) for x in end.strip().split(":"))
-        span = (h2 * 60 + m2) - (h1 * 60 + m1)
-        return (span % (24 * 60) or 24 * 60) / 60.0
+        a, b = _clock(start), _clock(end)
     except (ValueError, TypeError):
         return None
+    if a is None or b is None or a == b:
+        return None
+    span = (b - a) % (24 * 60)
+    if a == 0 and b == 24 * 60:
+        span = 24 * 60
+    return span / 60.0 if span <= MAX_PERIOD_HOURS * 60 or span == 24 * 60 else None
 
 
 def build_day(spec: dict, out_dir: str) -> dict:
@@ -346,6 +363,9 @@ def build_day(spec: dict, out_dir: str) -> dict:
         built = build_scenario(sub, Path(out_dir) / f"p{i + 1}")
         layout, config_yaml, fixed_plan, fixed_given = built["layout"], built["config_yaml"], built["fixed_plan"], built["fixed_plan_given"]
         hours = _hours(entry.get("hours")) if entry.get("hours") else None
+        if entry.get("hours") and hours is None:
+            raise SpecError(f"day period {i + 1} ({entry.get('label') or 'no name'}): the hours \"{entry['hours']}\" are not usable. "
+                            f"Write two times of the day like 07:00-10:00 (up to {MAX_PERIOD_HOURS} hours long, or 22:00-06:00 across midnight)")
         periods.append({"label": str(entry.get("label") or f"Period {i + 1}"), "hours": entry.get("hours"),
                         "weight_hours": hours, "scenario_yaml": built["scenario_yaml"],
                         "rates": {a: float(entry["demand"][a]) for a in APPROACHES},

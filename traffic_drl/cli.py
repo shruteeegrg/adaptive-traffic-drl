@@ -137,6 +137,8 @@ def build_parser() -> argparse.ArgumentParser:
     day.add_argument("--min-green", type=float, default=15.0,
                      help="Shortest green any road may get, in seconds (default 15: enough for pedestrians to cross a 7 m road)")
     day.add_argument("--workers", type=int, default=None, help="Periods simulated at once (default: up to 6)")
+    day.add_argument("--title", default="", help="Junction name shown on the report (optional)")
+    day.add_argument("--prepared-by", default="", help="Who prepared the plan, shown on the report (optional)")
     day.add_argument("--out-dir", default="day_advice", help="Where day_advice.json, report.html and the comparison files go")
 
     tj = sub.add_parser("train-job", help="Train a DQN for one scenario (several seeds, keep the best); writes progress to status.json")
@@ -499,7 +501,8 @@ def _advise_day(args) -> int:
         return 2
     config = built["config_yaml"] or "configs/dqn_v_dqfd.yaml"
     advice = dayplan.advise_day(built, args.out_dir, config, episodes=args.episodes, tune_episodes=args.tune_episodes,
-                                workers=args.workers, min_green=args.min_green)
+                                workers=args.workers, min_green=args.min_green,
+                                meta={"title": args.title, "prepared_by": args.prepared_by})
     path = report.write_day_report(advice, os.path.join(args.out_dir, "report.html"))
     print(advice["headline"])
     for p in advice["periods"]:

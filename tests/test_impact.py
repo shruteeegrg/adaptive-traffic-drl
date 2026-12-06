@@ -87,7 +87,7 @@ def test_assess_covers_every_period_and_summarises():
     res = impact.assess(advice, {"periods": [_obs([7, 6, 8, 7, 7, 6])]})
     assert [p["outcome"] for p in res["periods"]] == ["matches", "nothing_applied", "not_measured"]
     assert res["counts"]["matches"] == 1 and "1 of 1 measured" in res["headline"]
-    with pytest.raises(impact.ImpactError, match="no period called"):
+    with pytest.raises(impact.ImpactError, match="no part of the day called"):
         impact.assess(advice, {"periods": [{"label": "Dawn", "before": BEFORE, "after": BEFORE}]})
     with pytest.raises(impact.ImpactError):
         impact.assess(advice, {"nope": 1})
@@ -114,7 +114,7 @@ def test_cli_reports_bad_input(tmp_path, capsys):
     (tmp_path / "a.json").write_text(json.dumps({"name": "d", "periods": [_period("Peak")]}))
     (tmp_path / "o.yaml").write_text(yaml.safe_dump({"periods": [{"label": "Dawn", "before": [1], "after": [1]}]}))
     assert cli.main(["impact", "--advice", str(tmp_path / "a.json"), "--observed", str(tmp_path / "o.yaml")]) == 2
-    assert "no period called" in capsys.readouterr().err
+    assert "no part of the day called" in capsys.readouterr().err
     assert cli.main(["impact", "--advice", str(tmp_path / "missing.json"), "--observed", str(tmp_path / "o.yaml")]) == 2
 
 
@@ -138,3 +138,18 @@ def test_web_endpoint(tmp_path, monkeypatch):
         assert c.post("/api/day/abc123/impact", json={"periods": [{"label": "Peak", "before": "1 2", "after": "x"}]}).status_code == 422
         assert c.post("/api/day/zzz/impact", json={"periods": []}).status_code == 404
         assert c.post("/api/day/abc123/impact", json={"periods": [body["periods"][1]]}).json()["counts"] == {"not_measured": 1}
+
+
+def test_all_zero_counts_before_are_rejected():
+    advice = {"name": "d", "periods": [_period("Peak")]}
+    with pytest.raises(impact.ImpactError, match="every count before the change is 0"):
+        impact.assess(advice, {"periods": [_obs([1, 2, 3, 4, 5], before=[0, 0, 0, 0, 0])]})
+
+
+def test_headline_names_different_traffic_when_that_is_why_nothing_was_judged():
+    advice = {"name": "d", "periods": [_period("Peak")]}
+    obs = _obs([7, 6, 8, 7, 7, 6])
+    obs["total_vehicles_per_hour_after"] = 5000
+    res = impact.assess(advice, {"periods": [obs]})
+    assert res["periods"][0]["outcome"] == "different_traffic"
+    assert "not like the traffic in the plan" in res["headline"]

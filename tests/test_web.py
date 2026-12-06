@@ -182,3 +182,61 @@ def test_day_plan_starts_a_job_and_reports_progress(client, monkeypatch):
     assert polled["state"] == "done" and polled["advice"]["headline"] == "ok"
     assert client.get(polled["report_url"]).status_code == 200
     assert client.get("/api/day/nope-not-there").status_code == 404
+
+
+def _fake_day_run(monkeypatch):
+    import json as _json
+    import pathlib
+
+    started = {}
+
+    class FakeProc:
+        def poll(self):
+            return 0
+
+    def fake_popen(cmd, **_):
+        started["cmd"] = cmd
+        out = pathlib.Path(cmd[cmd.index("--out-dir") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        title = cmd[cmd.index("--title") + 1]
+        (out / "day_advice.json").write_text(_json.dumps({"headline": "ok", "layout": "one_road_at_a_time", "min_green": 15.0,
+                                                          "confidence": "preliminary", "periods": [{}, {}], "rule": {"min": 5},
+                                                          "meta": {"title": title, "prepared_by": cmd[cmd.index("--prepared-by") + 1],
+                                                                   "created": "2026-12-06"}}))
+        return FakeProc()
+
+    monkeypatch.setattr(server.subprocess, "Popen", fake_popen)
+    return started
+
+
+PERIODS = [{"label": "Night", "hours": "22:00-06:00", "rates": {"east": 40, "north": 60, "west": 40, "south": 60}},
+           {"label": "Peak", "rates": {"east": 200, "north": 400, "west": 200, "south": 400}}]
+
+
+def test_day_plan_carries_the_junction_name_and_is_listed_and_survives_a_restart(client, monkeypatch):
+    started = _fake_day_run(monkeypatch)
+    r = client.post("/api/day", json={"periods": PERIODS, "phases": "one_road_at_a_time", "junction_name": "Ratna Park junction",
+                                      "prepared_by": "Traffic office", "current_green": {"east": 40, "north": 40, "west": 40, "south": 40}})
+    assert r.status_code == 200 and started["cmd"][started["cmd"].index("--title") + 1] == "Ratna Park junction"
+    plans = client.get("/api/days").json()["plans"]
+    assert [p["title"] for p in plans] == ["Ratna Park junction"] and plans[0]["parts"] == 2 and plans[0]["created"] == "2026-12-06"
+    with TestClient(create_app()) as restarted:                       # a new server process: it has no memory of the run
+        again = restarted.get("/api/day/" + r.json()["id"])
+        assert again.status_code == 200 and again.json()["state"] == "done"
+        assert again.json()["advice"]["rule"]["min"] == 15.0         # the rule as it was simulated, not the default 5 s
+        assert restarted.get("/api/day/0123456789").status_code == 404
+
+
+def test_day_plan_rejects_impossible_hours_and_out_of_range_traffic(client, monkeypatch):
+    _fake_day_run(monkeypatch)
+    body = {"phases": "one_road_at_a_time", "current_green": {"east": 40, "north": 40, "west": 40, "south": 40}}
+    bad_hours = [{**PERIODS[0], "hours": "25:00-26:00"}, PERIODS[1]]
+    r = client.post("/api/day", json={**body, "periods": bad_hours})
+    assert r.status_code == 422 and "not usable" in r.json()["error"]
+    too_many = [{**PERIODS[0], "rates": {"east": 999999, "north": 60, "west": 40, "south": 60}}, PERIODS[1]]
+    r = client.post("/api/day", json={**body, "periods": too_many})
+    assert r.status_code == 422 and "outside" in r.json()["error"]
+
+
+def test_saved_plan_list_is_empty_at_first(client):
+    assert client.get("/api/days").json() == {"plans": []}
