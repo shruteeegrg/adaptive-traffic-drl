@@ -24,6 +24,21 @@ const PRESETS = [
 ];
 const ORDER = ["east", "north", "west", "south"], YELLOW = 3;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/* the shapes of junction and the signal layouts for each (the same names the server uses) */
+const JUNCTIONS = {
+  four_way: { label: "Four-way junction", roads: ["east", "north", "west", "south"],
+    layouts: [["one_road_at_a_time", "One road at a time"], ["pairs", "Opposite roads together"]] },
+  three_way: { label: "Three-way (T) junction", roads: ["east", "west", "south"],
+    layouts: [["t_one_road_at_a_time", "One road at a time"], ["t_major_together", "Main road together, side road alone"]] },
+};
+const LAYOUT_INFO = {
+  pairs: { junction: "four_way", phases: [["north", "south"], ["east", "west"]] },
+  one_road_at_a_time: { junction: "four_way", phases: [["east"], ["north"], ["west"], ["south"]] },
+  t_major_together: { junction: "three_way", phases: [["east", "west"], ["south"]] },
+  t_one_road_at_a_time: { junction: "three_way", phases: [["east"], ["west"], ["south"]] },
+};
+const roadsOf = (layout) => JUNCTIONS[(LAYOUT_INFO[layout] || LAYOUT_INFO.pairs).junction].roads;
+const junctionOf = (layout) => (LAYOUT_INFO[layout] || LAYOUT_INFO.pairs).junction;
 const DEFAULTS = {
   phases: "one_road_at_a_time", green: { east: 40, north: 40, west: 40, south: 40 },
   rates: { north: 300, east: 200, south: 300, west: 200 },
@@ -56,7 +71,7 @@ async function api(path, opts = {}) {
 }
 /* "Import from a spreadsheet": a file (.xlsx, .csv) or cells pasted from Excel are sent to the server, which reads them
    strictly and answers with the rows or a message naming the line to fix. `onData(answer)` puts the rows into the page. */
-function importPanel({ id, endpoint, template, what, onData }) {
+function importPanel({ id, endpoint, template, what, onData, layout }) {
   const box = el("details", { className: "import", id }, `<summary>Import ${what} from a spreadsheet</summary>
     <div class="import-body">
       <p class="hint">Use an Excel (.xlsx) or CSV file, or paste the cells you copied from Excel. <a href="${template}" download>Download a template</a> (it holds example numbers: replace them with your own).</p>
@@ -71,7 +86,8 @@ function importPanel({ id, endpoint, template, what, onData }) {
     const f = file.files[0];
     if (!f && !area.value.trim()) { fail("Choose a file, or paste the cells first."); return; }
     try {
-      const answer = await api(endpoint, f ? { raw: await f.arrayBuffer(), headers: { "X-Filename": f.name } } : { raw: area.value });
+      const extra = layout ? { "X-Layout": layout() } : {};
+      const answer = await api(endpoint, f ? { raw: await f.arrayBuffer(), headers: { "X-Filename": f.name, ...extra } } : { raw: area.value, headers: extra });
       ok.textContent = onData(answer); file.value = ""; area.value = "";
     } catch (e) { fail(e.message); }
   });
@@ -102,6 +118,7 @@ function goStep(n) {
   });
   window.scrollTo({ top: 0 });
   if (n === 4) syncTrainUI();
+  if (n === 1 && junctionOf(state.t.phases) !== "four_way") { state.t.phases = "one_road_at_a_time"; renderLayout(); }   // the live demo is a four-way junction
   if (n === 1) startJunction(); else stopJunction();
   if (n === 5) initDay();
   if (n === 7) loadAdmin().catch((x) => toast(x.message));
@@ -119,9 +136,7 @@ function payload() {
 const isPairs = () => state.t.phases === "pairs";
 const activeControllers = () => (isPairs() ? CONTROLLERS : CONTROLLERS.filter((c) => c.key !== "dqn"));
 function phaseList(layout) {
-  const pairs = layout ? layout === "pairs" : isPairs();
-  return pairs ? [{ key: "north", label: "North + South" }, { key: "east", label: "East + West" }]
-    : ORDER.map((a) => ({ key: a, label: cap(a) }));
+  return LAYOUT_INFO[layout || state.t.phases].phases.map((g) => ({ key: g[0], label: g.map(cap).join(" + ") }));
 }
 function planText() {
   const g = phaseList().map((p) => state.t.green[p.key]), cycle = g.reduce((a, b) => a + b, 0) + YELLOW * g.length;
@@ -502,10 +517,11 @@ const DAY_DEFAULT = [
   { label: "Midday", hours: "10:00-16:00", rates: { east: 150, north: 250, west: 150, south: 250 } },
   { label: "Evening rush", hours: "16:00-19:00", rates: { east: 350, north: 250, west: 350, south: 250 } },
 ];
-const DAY_ORDER = ["east", "north", "west", "south"], DAY_MAX = 8, HOURS_RE = /^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/;
+const dayRoads = () => roadsOf(state.t.phases);
+const DAY_MAX = 8, HOURS_RE = /^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/;
 const ROAD_COLOR = { east: "var(--road-east)", north: "var(--road-north)", west: "var(--road-west)", south: "var(--road-south)" };
 state.day = structuredClone(DAY_DEFAULT); state.dayRuns = 30; state.dayStep = 1; state.dayId = null;
-const total = (p) => DAY_ORDER.reduce((s, a) => s + (+p.rates[a] || 0), 0);
+const total = (p, roads = dayRoads()) => roads.reduce((s, a) => s + (+p.rates[a] || 0), 0);
 const RATE_MAX = 1500, MAX_PERIOD_HOURS = 16;
 const dayName = (p, i) => p.label.trim() || `Part ${i + 1}`;
 function clockMinutes(s) {
@@ -557,9 +573,19 @@ function renderRound() {
   $("#roundsecs").textContent = p.cycle + " s"; $("#redsecs").textContent = p.reds;
 }
 function renderDayJunction() {
+  const jn = junctionOf(state.t.phases), info = JUNCTIONS[jn];
+  $$("#junctionshape button").forEach((b) => { b.classList.toggle("on", b.dataset.v === jn); });
+  $("#daylayout").innerHTML = info.layouts.map(([v, label]) => `<button data-v="${v}">${label}</button>`).join("");
   $$("#daylayout button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.t.phases));
-  $("#daylayouthint").textContent = isPairs() ? "North and south get green together, then east and west get green together."
-    : "Each road gets its own green in turn (east, north, west, south) while the other three wait. This is the usual arrangement at a Kathmandu junction.";
+  const hints = {
+    one_road_at_a_time: "Each road gets its own green in turn (east, north, west, south) while the other three wait. This is the usual arrangement at a Kathmandu junction.",
+    pairs: "North and south get green together, then east and west get green together.",
+    t_one_road_at_a_time: "Each road gets its own green in turn (east, west, south) while the other two wait.",
+    t_major_together: "East and west (the through road) get green together, then the south side road gets its own green.",
+  };
+  $("#daylayouthint").textContent = hints[state.t.phases];
+  const tpl = $("#importTraffic a[download]"); if (tpl) tpl.href = jn === "three_way" ? "/api/templates/traffic_t.csv" : "/api/templates/traffic.csv";
+  $("#junctionhint").textContent = jn === "three_way" ? "A T junction: a through road (east and west) with one side road joining it from the south. The tuning of the smart timing was done on a four-way junction, so treat its advice here as a first estimate." : "";
   $("#daygreens").innerHTML = phaseList().map((p) => `<label>${p.label}<input type="number" inputmode="numeric" min="5" max="180" step="1" data-k="${p.key}" value="${state.t.green[p.key]}" aria-describedby="greenerr"></label>`).join("");
   $$("#daygreens input").forEach((i) => i.addEventListener("input", () => {
     const v = +i.value, ok = Number.isInteger(v) && v >= 5 && v <= 180;
@@ -579,20 +605,22 @@ function validateJunction() {
 }
 function renderDayRows() {
   const body = $("#daytable tbody"); body.innerHTML = "";
-  const top = Math.max(...state.day.map(total), 100);
+  const roads = dayRoads();
+  $("#daytable thead tr").innerHTML = `<th scope="col">Part of the day</th><th scope="col">Hours <small>(optional)</small></th>${roads.map((a) => `<th scope="col">${cap(a)}</th>`).join("")}<th scope="col">All roads</th><th scope="col"><span class="sr">Remove</span></th>`;
+  const top = Math.max(...state.day.map((p) => total(p)), 100);
   state.day.forEach((p, i) => {
     const tr = el("tr");
     tr.innerHTML = `<td><input data-i="${i}" data-f="label" aria-label="Name of this part of the day" maxlength="40"></td><td><input data-i="${i}" data-f="hours" aria-label="Hours, for example 07:00-10:00" placeholder="07:00-10:00" maxlength="11"></td>` +
-      DAY_ORDER.map((a) => `<td><input type="number" inputmode="numeric" min="0" max="1500" step="10" placeholder="0" data-i="${i}" data-r="${a}" aria-label="${cap(a)} vehicles per hour"></td>`).join("") +
+      roads.map((a) => `<td><input type="number" inputmode="numeric" min="0" max="1500" step="10" placeholder="0" data-i="${i}" data-r="${a}" aria-label="${cap(a)} vehicles per hour"></td>`).join("") +
       `<td><div class="total"><b></b><span><i></i></span></div></td><td><button class="ghost icon" data-del="${i}" aria-label="Remove this part of the day" ${state.day.length <= 2 ? "disabled" : ""}>×</button></td>`;
     $('[data-f="label"]', tr).value = p.label; $('[data-f="hours"]', tr).value = p.hours;
-    DAY_ORDER.forEach((a) => { $(`[data-r="${a}"]`, tr).value = p.rates[a]; });
+    roads.forEach((a) => { $(`[data-r="${a}"]`, tr).value = p.rates[a]; });
     tr.dataset.i = i; body.append(tr);
   });
   refreshTotals(); $("#dayAdd").disabled = state.day.length >= DAY_MAX; dayEstimate();
 }
 function refreshTotals() {
-  const top = Math.max(...state.day.map(total), 100);
+  const top = Math.max(...state.day.map((p) => total(p)), 100);
   $$("#daytable tbody tr").forEach((tr) => { const t = total(state.day[+tr.dataset.i]); $(".total b", tr).textContent = fmt(t); $(".total i", tr).style.width = Math.max(2, 100 * t / top) + "%"; });
 }
 function validateTraffic() {
@@ -606,12 +634,12 @@ function validateTraffic() {
   const bad = $('#daytable [aria-invalid="true"]'); if (bad) bad.focus();
   return !problems.length;
 }
-const isExample = () => JSON.stringify(state.day.map((d) => [d.label, d.hours, DAY_ORDER.map((a) => +d.rates[a])])) === JSON.stringify(DAY_DEFAULT.map((d) => [d.label, d.hours, DAY_ORDER.map((a) => d.rates[a])]));
+const isExample = () => JSON.stringify(state.day.map((d) => [d.label, d.hours, dayRoads().map((a) => +d.rates[a])])) === JSON.stringify(DAY_DEFAULT.map((d) => [d.label, d.hours, dayRoads().map((a) => d.rates[a])]));
 function renderReview() {
   const p = planText(), phases = phaseList();
   let note = $("#examplenote"); if (!note) { note = el("p", { id: "examplenote", className: "note-warn" }); $("#sumtraffic").parentElement.append(note); }
   note.hidden = !isExample(); note.textContent = "These are the example numbers that came with the form. Go back and replace them with counts from your junction, or the advice is for a made-up junction.";
-  $("#sumjunction").innerHTML = `<dt>Lights</dt><dd>${isPairs() ? "Opposite roads together" : "One road at a time"}</dd><dt>Green now</dt><dd>${phases.map((x) => `${x.label} ${state.t.green[x.key]} s`).join(", ")}</dd><dt>Full round</dt><dd>${p.cycle} s</dd><dt>Wait on red</dt><dd>${p.reds}</dd>`;
+  $("#sumjunction").innerHTML = `<dt>Junction</dt><dd>${JUNCTIONS[junctionOf(state.t.phases)].label}</dd><dt>Lights</dt><dd>${(JUNCTIONS[junctionOf(state.t.phases)].layouts.find((l) => l[0] === state.t.phases) || [0, ""])[1]}</dd><dt>Green now</dt><dd>${phases.map((x) => `${x.label} ${state.t.green[x.key]} s`).join(", ")}</dd><dt>Full round</dt><dd>${p.cycle} s</dd><dt>Wait on red</dt><dd>${p.reds}</dd>`;
   $("#sumtraffic").innerHTML = state.day.map(() => "<dt></dt><dd></dd>").join("");
   $$("#sumtraffic dt").forEach((d, i) => { d.textContent = state.day[i].label || `Part ${i + 1}`; });
   $$("#sumtraffic dd").forEach((d, i) => { d.textContent = `${fmt(total(state.day[i]))} vehicles per hour` + (state.day[i].hours ? `, ${state.day[i].hours}` : ""); });
@@ -623,12 +651,17 @@ function dayEstimate() {
 }
 function bindDay() {
   { const card = $("#daytable").closest(".card"), head = card.querySelector(".card-head") || card.firstElementChild;
-    head.insertAdjacentElement("afterend", importPanel({ id: "importTraffic", endpoint: "/api/import/traffic", template: "/api/templates/traffic.csv", what: "traffic",
+    head.insertAdjacentElement("afterend", importPanel({ id: "importTraffic", endpoint: "/api/import/traffic", template: "/api/templates/traffic.csv", what: "traffic", layout: () => state.t.phases,
       onData: (a) => { state.day = a.periods.map((p) => ({ label: p.label, hours: p.hours, rates: p.rates })); renderDayRows(); return `Filled in ${state.day.length} parts of the day. Check the numbers in the table.`; } })); }
   $("#choosePlan").addEventListener("click", () => goStep(5));
   $("#chooseLive").addEventListener("click", () => goStep(1));
   $("#goDay").addEventListener("click", () => goStep(5));
   $("#daylayout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderDayJunction(); store.set({ t: state.t }); });
+  $("#junctionshape").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || b.dataset.v === junctionOf(state.t.phases)) return;
+    state.t.phases = JUNCTIONS[b.dataset.v].layouts[0][0];
+    renderDayJunction(); renderDayRows(); renderRound(); store.set({ t: state.t });
+  });
   $("#daytable").addEventListener("input", (e) => {
     const t = e.target, p = state.day[+t.dataset.i]; if (!p) return;
     if (t.dataset.f) p[t.dataset.f] = t.value; else if (t.dataset.r) p.rates[t.dataset.r] = t.value;
@@ -659,7 +692,7 @@ async function startDay() {
   showErr("dayerr", ""); $("#dayresult").hidden = true;
   let run;
   try {
-    run = await api("/api/day", { body: { junction_name: $("#junctionName").value, prepared_by: $("#preparedBy").value, periods: state.day.map((p) => ({ ...p, rates: Object.fromEntries(DAY_ORDER.map((a) => [a, +p.rates[a] || 0])) })), phases: state.t.phases, current_green: state.t.green, mix_pct: state.t.mix, turns_pct: state.t.turns, episodes: state.dayRuns } });
+    run = await api("/api/day", { body: { junction_name: $("#junctionName").value, prepared_by: $("#preparedBy").value, periods: state.day.map((p) => ({ ...p, rates: Object.fromEntries(dayRoads().map((a) => [a, +p.rates[a] || 0])) })), phases: state.t.phases, current_green: state.t.green, mix_pct: state.t.mix, turns_pct: state.t.turns, episodes: state.dayRuns } });
   } catch (e) { showErr("dayerr", e.message); toast("Could not start: " + e.message); return; }
   planHash(run.id); watchDay(run.id, true);
 }
@@ -742,7 +775,7 @@ function renderDay(r) {
     const timer = keep ? `<span class="cell-title">Keep today's timing</span><small>already fine for this traffic</small>`
       : `<span class="cell-title">Set greens to ${p.retimed.green_seconds.map(Math.round).join(" / ")} s</span><small>a ${p.retimed.cycle_seconds} s round</small>${greenBar(p)}`;
     const sens = d.choice === t.choice ? `<span class="muted">Same as the timer change</span>` : `<span class="cell-title">Smart timing</span> ${pillFor(d.change_pct)}<small>green goes to the road with more vehicles waiting</small>`;
-    return `<tr><td><span class="cell-title"></span><small class="hrs"></small></td><td class="n">${fmt(total(p))}</td><td>${timer}</td><td>${keep ? '<span class="pill flat">no change</span>' : pillFor(t.change_pct)}</td><td>${sens}</td></tr>`;
+    return `<tr><td><span class="cell-title"></span><small class="hrs"></small></td><td class="n">${fmt(total(p, roadsOf(a.layout)))}</td><td>${timer}</td><td>${keep ? '<span class="pill flat">no change</span>' : pillFor(t.change_pct)}</td><td>${sens}</td></tr>`;
   }).join("");
   const minGreen = a.min_green || 15;
   root.innerHTML = `<div class="page-actions"><button class="ghost" id="editDay">← Change the inputs</button><a class="ghost" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a></div>

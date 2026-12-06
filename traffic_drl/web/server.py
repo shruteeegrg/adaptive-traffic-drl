@@ -107,10 +107,16 @@ def _safe(identifier: str) -> str:
     return identifier
 
 
+def _roads(layout: str) -> tuple:
+    """The roads of the junction a layout is for (the four-way roads when the layout is unknown: intake then reports it)."""
+    return layouts.approaches_of(layout) if layout in layouts.LAYOUTS else intake.APPROACHES
+
+
 def _spec(t: Traffic, name: str = "my_junction") -> dict:
-    rates = {a: float(t.rates.get(a, 0) or 0) for a in intake.APPROACHES}
+    roads = _roads(t.phases)
+    rates = {a: float(t.rates.get(a, 0) or 0) for a in roads}
     return core.custom_spec(name, rates, t.minutes, t.swap, t.mix_pct, t.turns_pct, t.phases,
-                            {a: t.current_green[a] for a in intake.APPROACHES if a in t.current_green} or None)
+                            {a: t.current_green[a] for a in roads if a in t.current_green} or None)
 
 
 def create_app() -> FastAPI:
@@ -467,14 +473,15 @@ def create_app() -> FastAPI:
     @app.post("/api/day")
     def day_start(d: DayIn, request: Request):
         t = Traffic(phases=d.phases, current_green=d.current_green, mix_pct=d.mix_pct, turns_pct=d.turns_pct)
-        first = {a: float((d.periods[0].rates if d.periods else {}).get(a, 0) or 0) for a in intake.APPROACHES}
+        roads = _roads(d.phases)
+        first = {a: float((d.periods[0].rates if d.periods else {}).get(a, 0) or 0) for a in roads}
         spec = _spec(t.model_copy(update={"rates": first}), "my_day")
         for key in ("demand", "duration_minutes"):
             spec.pop(key, None)
         spec["day"] = []
         for i, p in enumerate(d.periods, start=1):
             entry = {"label": p.label.strip() or f"Period {i}",
-                     "demand": {a: float(p.rates.get(a, 0) or 0) for a in intake.APPROACHES}}
+                     "demand": {a: float(p.rates.get(a, 0) or 0) for a in roads}}
             if p.hours.strip():
                 entry["hours"] = p.hours.strip()
             spec["day"].append(entry)
@@ -527,7 +534,8 @@ def create_app() -> FastAPI:
 
         rows = await read_upload(request)
         try:
-            return {"periods": tabular.parse_traffic(rows, max_rate=intake.MAX_RATE_PER_APPROACH)}
+            layout = request.headers.get("x-layout", "pairs")
+            return {"periods": tabular.parse_traffic(rows, max_rate=intake.MAX_RATE_PER_APPROACH, roads=_roads(layout))}
         except tabular.TableError as e:
             return JSONResponse({"error": str(e)}, status_code=422)
 
@@ -546,7 +554,7 @@ def create_app() -> FastAPI:
     def template(name: str):
         from traffic_drl import tabular
 
-        text = {"traffic.csv": tabular.TRAFFIC_TEMPLATE, "counts.csv": tabular.COUNTS_TEMPLATE}.get(name)
+        text = {"traffic.csv": tabular.TRAFFIC_TEMPLATE, "traffic_t.csv": tabular.TRAFFIC_TEMPLATE_T, "counts.csv": tabular.COUNTS_TEMPLATE}.get(name)
         if text is None:
             raise HTTPException(404, "no such template")
         return Response(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})

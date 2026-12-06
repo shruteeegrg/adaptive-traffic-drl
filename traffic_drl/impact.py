@@ -1,6 +1,6 @@
 """The impact report: after a recommended timing has been applied, did it do what the day plan predicted?
 
-The client counts stopped vehicles (all four roads together, at the red) at several moments in each period, before the
+The client counts stopped vehicles (all the roads together, at the red) at several moments in each period, before the
 change and after it, and says which option they applied. For each period this compares the observed change with the
 change the simulation predicted, as Google's Green Light does with its impact report a few weeks after a change.
 

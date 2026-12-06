@@ -90,12 +90,13 @@ def _demand_table(ctx: dict) -> str:
     if not periods:
         return ""
     rows, t = [], 0.0
+    roads = [a for a in ("east", "north", "west", "south") if a in periods[0]]
     for p in periods:
         rows.append(f"<tr><td>{t:g}–{t + p['minutes']:g} min</td>"
-                    + "".join(f"<td class='n'>{p[a]:g}</td>" for a in ("east", "north", "west", "south")) + "</tr>")
+                    + "".join(f"<td class='n'>{p[a]:g}</td>" for a in roads) + "</tr>")
         t += p["minutes"]
-    return ("<table><tr><th>Period</th><th class='n'>East</th><th class='n'>North</th><th class='n'>West</th>"
-            "<th class='n'>South</th></tr>" + "".join(rows) + "</table><p class='muted'>Vehicles per hour on each approach road.</p>")
+    return ("<table><tr><th>Period</th>" + "".join(f"<th class='n'>{a.title()}</th>" for a in roads)
+            + "</tr>" + "".join(rows) + "</table><p class='muted'>Vehicles per hour on each approach road.</p>")
 
 
 def _assumptions(ctx: dict) -> str:
@@ -260,7 +261,7 @@ def render_day_report(advice: dict) -> str:
     rows, evid, plans = [], [], []
     for p in advice["periods"]:
         r = p["rates"]
-        traffic = f"East {r['east']:g}, North {r['north']:g}, West {r['west']:g}, South {r['south']:g}"
+        traffic = ", ".join(f"{a.title()} {r[a]:g}" for a in layouts.approaches_of(advice["layout"]))
         wd, wi = p["without_detectors"], p["with_detectors"]
         plan = f"Set greens: {_greens(p['retimed'], ph)}" if wd["choice"] == "retimed" else "Keep today's timing"
         sens = "Smart timing" if wi["choice"] == "rule" else "Same as the timer change"
@@ -312,7 +313,7 @@ vehicles waiting). A change is only counted when it is unlikely to be luck and i
 Where the table says "keep today's timing", leave it as it is.</li>
 <li><b>With sensors:</b> use smart timing in the parts of the day where the table shows it clearly helps.</li></ul>
 <h2>How to check it after you apply it</h2>
-<ul><li>Let the new timing run for at least a week. Then, at the same hours as before the change, count the vehicles stopped at a red on all four roads together, every few minutes.</li>
+<ul><li>Let the new timing run for at least a week. Then, at the same hours as before the change, count the vehicles stopped at a red on all the roads together, every few minutes.</li>
 <li>Take at least 5 counts (10 or more is better) for each part of the day you changed, both before and after the change.</li>
 <li>Enter the counts in the "Did it work?" tab to compare them with the figures above. A large gap is a reason to run this plan again with the counts you have now.</li>
 <li>Keep the old timing available so it can be put back at once.</li></ul>
@@ -375,7 +376,7 @@ the counts you have now.</li>
 Restore the old timing where it got worse and re-run the day plan with observed counts.</li>
 <li><b>Traffic was different:</b> the before and after periods were not alike, so the comparison says nothing about the timing.</li></ul>
 <h2>How the counts should be taken</h2>
-<ul><li>Every few minutes, count the vehicles stopped at a red on all four roads together. Take at least {impact.MIN_COUNTS} counts before the
+<ul><li>Every few minutes, count the vehicles stopped at a red on all the roads together. Take at least {impact.MIN_COUNTS} counts before the
 change and {impact.MIN_COUNTS} after (10 or more of each is better: with few or uneven counts a real improvement can be missed), at the same hours of the day and on similar days.</li>
 <li>Allow a few days after the change for drivers to adjust, and avoid holidays and roadworks.</li></ul>
 </main></body></html>"""
