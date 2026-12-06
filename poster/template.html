@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Traffic Lights That Learn: poster (A1)</title>
+<style>
+@font-face { font-family: "Plus Jakarta Sans"; src: url("assets/jakarta.woff2") format("woff2"); font-weight: 200 800; }
+@page { size: 594mm 841mm; margin: 0; }
+:root { --navy: #0b1730; --blue: #2a78d6; --green: #16a34a; --orange: #eb6834; --grey: #8a8985; --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --paper: #ffffff; --tint: #f1f5f9; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 594mm; height: 841mm; background: var(--paper); }
+body { font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: var(--ink); font-size: 19.0pt; line-height: 1.38; overflow: hidden; position: relative; }
+math { font-family: "STIX Two Math", "Latin Modern Math", serif; font-size: 19pt; }
+math[display="block"] { margin: 1mm 0; }
+.page { width: 594mm; height: 841mm; display: flex; flex-direction: column; }
+.page > * { flex: none; }
+
+/* header */
+.top { background: var(--navy); color: #fff; padding: 8mm 20mm 7mm; display: grid; grid-template-columns: 1fr 125mm; gap: 14mm; align-items: end; position: relative; overflow: hidden; }
+.top h1 { font-size: 56pt; line-height: 1.0; font-weight: 800; letter-spacing: -0.03em; }
+.top h1 span { color: #4ade80; }
+.top .sub { margin-top: 4mm; font-size: 23pt; line-height: 1.22; font-weight: 500; color: #cbd5e1; max-width: 400mm; }
+.who { font-size: 17pt; line-height: 1.45; color: #cbd5e1; border-left: 2mm solid #4ade80; padding-left: 8mm; }
+.who b { display: block; font-size: 27pt; color: #fff; font-weight: 700; margin-bottom: 2mm; }
+.lamp { position: absolute; right: 20mm; top: 14mm; display: none; }
+
+.band { display: grid; grid-template-columns: 1fr auto; gap: 16mm; align-items: center; background: #ecfdf5; border-bottom: 1.5mm solid var(--green); padding: 3.5mm 20mm; }
+.band p { font-size: 25pt; line-height: 1.28; font-weight: 600; color: #064e3b; }
+.stats { display: flex; gap: 8mm; }
+.stat { text-align: center; padding: 0 3mm; }
+.stat b { display: block; font-size: 42pt; line-height: 1; font-weight: 800; color: #065f46; }
+.stat span { font-size: 13pt; color: #065f46; font-weight: 600; }
+
+
+.row1 { display: grid; grid-template-columns: 215mm 1fr; gap: 9mm; padding: 7mm 20mm 0; }
+.row1 .sec { margin: 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm 11mm; padding: 7mm 20mm 0; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 7mm; min-height: 0; }
+.sec { border: 0.8mm solid var(--line); border-radius: 5mm; padding: 4.5mm 7mm 4.5mm; background: #fff; }
+.sec h2 { font-size: 25pt; line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 3mm; display: flex; align-items: center; gap: 5mm; }
+.sec h2 i { font-style: normal; flex: none; display: grid; place-items: center; width: 17mm; height: 17mm; border-radius: 50%; background: var(--navy); color: #fff; font-size: 22.8pt; font-weight: 800; }
+.sec p, .sec li { font-size: 16.5pt; }
+.sec ul { padding-left: 9mm; display: grid; gap: 2.5mm; }
+.sec li::marker { color: var(--green); }
+.cap { font-size: 12.5pt; line-height: 1.32; color: var(--muted); }
+.lab { display: inline-block; padding: 0.4mm 3.5mm; border-radius: 99px; background: var(--tint); font-weight: 700; font-size: 14pt; color: #334155; margin-right: 2mm; }
+.eq { background: var(--tint); border-radius: 3mm; padding: 1.5mm 6mm; margin: 2mm 0; overflow: hidden; }
+.eq .t { font-size: 12.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.hl { border-color: var(--blue); border-width: 1.6mm; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { font-family: "Plus Jakarta Sans", sans-serif; fill: var(--ink); }
+.g-title { font-size: 36px; font-weight: 800; } .g-sub { font-size: 29px; fill: #475569 !important; font-weight: 500; }
+.g-lab { font-size: 27px; font-weight: 600; fill: #334155 !important; } .g-val { font-size: 29px; font-weight: 700; } .g-val.b { font-weight: 800; fill: #1d5fb0 !important; }
+.g-pct { font-size: 28px; font-weight: 800; fill: #15803d !important; }
+.h-col { font-size: 28px; font-weight: 800; } .h-row { font-size: 27px; font-weight: 600; fill: #334155 !important; } .h-row.ref { font-weight: 800; } .h-cell { font-size: 27px; font-weight: 600; } .h-cell.b { font-weight: 800; }
+.d-t { font-size: 46px; font-weight: 800; } .d-s { font-size: 34px; fill: #334155 !important; font-weight: 500; } .d-a { font-size: 31px; font-weight: 700; fill: #334155 !important; }
+.n-t { font-size: 34px; font-weight: 800; } .n-s { font-size: 28px; fill: #334155 !important; font-weight: 500; } .n-dots { font-size: 28px; fill: #334155 !important; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14.5pt; }
+.tbl td { padding: 1.4mm 2mm; border-bottom: 0.4mm solid var(--line); vertical-align: top; }
+.tbl td:first-child { font-weight: 700; color: #334155; white-space: nowrap; padding-right: 6mm; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; align-items: start; }
+
+.results { margin: 6mm 20mm 0; display: grid; grid-template-columns: 1fr 1fr; gap: 11mm; }
+.results .sec { padding-bottom: 6mm; }
+.find.wide { grid-column: 1 / -1; margin-top: 0; }
+.find { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7mm; margin-top: 4mm; }
+.find div { background: var(--tint); border-radius: 3mm; padding: 2mm 5mm; font-size: 12.5pt; line-height: 1.32; }
+.find b { display: block; font-size: 14pt; margin-bottom: 1mm; color: #1d4ed8; }
+.takeaways { margin-top: 2mm; padding-left: 7mm; display: grid; gap: 1mm; font-size: 13.5pt; line-height: 1.3; }
+.takeaways li::marker { color: #2a78d6; }
+.legend { display: flex; gap: 9mm; font-size: 15.5pt; font-weight: 600; margin: 1mm 0 3mm; }
+.legend i { display: inline-block; width: 9mm; height: 6mm; border-radius: 1.4mm; vertical-align: -0.8mm; margin-right: 2.5mm; }
+
+.demo { margin: 6mm 20mm 0; }
+.lim2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
+.shot { width: 100%; border-radius: 4mm; border: 0.8mm solid var(--line); display: block; }
+.limits li { font-size: 16pt; }
+.refs { margin: 6mm 20mm 0; padding: 3mm 0 6mm; border-top: 0.8mm solid var(--line); display: grid; grid-template-columns: 1fr 100mm; gap: 14mm; font-size: 11.5pt; line-height: 1.34; color: var(--muted); }
+.refs b { color: var(--ink); }
+.refs ol { padding-left: 6mm; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5mm 8mm; }
+.tag { display: inline-block; padding: 0.6mm 4mm; background: var(--navy); color: #fff; border-radius: 99px; font-size: 14pt; font-weight: 700; }
+</style></head>
+<body><div class="page">
+
+<header class="top">
+  <div>
+    <h1>Traffic lights that <span>learn</span></h1>
+    <p class="sub">A Deep Q-Network written from scratch, controlling a signal at a Kathmandu-style junction, tested against a fixed timer and a density rule</p>
+  </div>
+  <div class="who"><b>Shruti Gurung</b>Student ID 2337686<br>Supervisor: Pawan KC<br>CIS013-3 Final Year Project<br>University of Bedfordshire</div>
+</header>
+
+<section class="band">
+  <p>When is a learned signal controller worth it, against a simple rule that gives green to the busier road?</p>
+  <div class="stats">
+    <div class="stat"><b>5</b><span>scenarios</span></div>
+    <div class="stat"><b>10</b><span>trained agents</span></div>
+    <div class="stat"><b>60</b><span>runs per scenario</span></div>
+  </div>
+</section>
+
+<div class="row1">
+  <section class="sec"><h2><i>1</i>The problem</h2>
+   <ul>
+    <li>A <b>fixed timer</b> gives every road the same green, however many vehicles wait.</li>
+    <li>Kathmandu junctions are <b>single-lane</b> with a <b>mixed fleet</b>: 62% motorcycles, 22% cars, 8% buses, 8% light goods (assumed).</li>
+    <li>Nepal's first detector lights (Lalitpur, 2024) give green to the road with more vehicles: the <b>density rule</b>.</li>
+   </ul>
+  </section>
+  <section class="sec"><h2><i>2</i>How it works</h2>
+   <!--PIPELINE-->
+   <p class="cap" style="margin-top:2mm">Every 5 simulated seconds the network reads the junction and picks which pair of roads gets green.</p>
+  </section>
+</div>
+<div class="cols">
+  <section class="sec hl"><h2><i>3</i>The decision problem (an MDP)</h2>
+   <p><span class="lab">State</span> 15 numbers: halted vehicles <math><msub><mi>q</mi><mi>i</mi></msub></math>, all vehicles <math><msub><mi>n</mi><mi>i</mi></msub></math> and total waiting time <math><msub><mi>w</mi><mi>i</mi></msub></math> on each of 4 approaches, the current green <math><mi>φ</mi></math>, and seconds in this green <math><mi>τ</mi></math>.</p>
+   <div class="eq"><math display="block"><msub><mi>s</mi><mi>t</mi></msub><mo>=</mo><mo stretchy="false">[</mo><mfrac><msub><mi>q</mi><mrow><mn>1</mn><mo>:</mo><mn>4</mn></mrow></msub><mn>20</mn></mfrac><mo>,</mo><mfrac><msub><mi>n</mi><mrow><mn>1</mn><mo>:</mo><mn>4</mn></mrow></msub><mn>20</mn></mfrac><mo>,</mo><mfrac><msub><mi>w</mi><mrow><mn>1</mn><mo>:</mo><mn>4</mn></mrow></msub><mn>200</mn></mfrac><mo>,</mo><msub><mi>φ</mi><mi>t</mi></msub><mo>,</mo><mfrac><msub><mi>τ</mi><mi>t</mi></msub><mn>60</mn></mfrac><mo stretchy="false">]</mo><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mn>15</mn></msup></math></div>
+   <p><span class="lab">Action</span> <math><msub><mi>a</mi><mi>t</mi></msub><mo>∈</mo><mo>{</mo><mtext>N+S green</mtext><mo>,</mo><mtext>E+W green</mtext><mo>}</mo></math>, held for 5 s. Switching inserts 3 s of yellow, so the agent can never jump green to green.</p>
+   <p style="margin-top:3mm"><span class="lab">Reward</span> minus the vehicles stuck in queues, charged <i>every simulated second</i>, plus a price for switching.</p>
+   <div class="eq"><math display="block"><msub><mi>r</mi><mi>t</mi></msub><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mn>50</mn></mfrac><mo stretchy="false">[</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mn>5</mn></munderover><mo stretchy="false">(</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>4</mn></munderover><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>+</mo><mn>0.1</mn><mi>b</mi><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mo>+</mo><mn>5</mn><mo>·</mo><mn>𝟙</mn><mo stretchy="false">[</mo><msub><mi>a</mi><mi>t</mi></msub><mo>≠</mo><msub><mi>a</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">]</mo><mo stretchy="false">]</mo></math></div>
+   <p class="cap"><math><mi>b</mi></math> = vehicles waiting outside to enter. Charging every second stops the agent hiding congestion by flipping the light; the switch price (5) stops flicker.</p>
+   <p style="margin-top:3mm"><span class="lab">Policy</span> the action with the highest learned value, and the value follows the Bellman equation (<math><mi>γ</mi><mo>=</mo><mn>0.99</mn></math>):</p>
+   <div class="eq"><math display="block"><mi>π</mi><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mi>argmax</mi><mi>a</mi></munder><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>s</mi><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo><mspace width="2em"/><msup><mi>Q</mi><mo>*</mo></msup><mo stretchy="false">(</mo><mi>s</mi><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo><mo>=</mo><mi mathvariant="double-struck">𝔼</mi><mo stretchy="false">[</mo><mi>r</mi><mo>+</mo><mi>γ</mi><munder><mi>max</mi><msup><mi>a</mi><mo>′</mo></msup></munder><msup><mi>Q</mi><mo>*</mo></msup><mo stretchy="false">(</mo><msup><mi>s</mi><mo>′</mo></msup><mo>,</mo><msup><mi>a</mi><mo>′</mo></msup><mo stretchy="false">)</mo><mo stretchy="false">]</mo></math></div>
+  </section>
+  <section class="sec hl"><h2><i>4</i>Learning the Q-function</h2>
+   <p>The network is trained by gradient descent so that <math><msub><mi>Q</mi><mi>θ</mi></msub></math> matches a bootstrapped target. A slow-moving <b>target network</b> <math><msub><mi>θ</mi><mo>−</mo></msub></math> and <b>Double DQN</b> keep the target stable and stop it over-estimating.</p>
+   <div class="eq"><div class="t">Double DQN target</div><math display="block"><msub><mi>y</mi><mi>j</mi></msub><mo>=</mo><msub><mi>r</mi><mi>j</mi></msub><mo>+</mo><mi>γ</mi><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>d</mi><mi>j</mi></msub><mo stretchy="false">)</mo><msub><mi>Q</mi><msup><mi>θ</mi><mo>−</mo></msup></msub><mo stretchy="false">(</mo><msubsup><mi>s</mi><mi>j</mi><mo>′</mo></msubsup><mo>,</mo><munder><mi>argmax</mi><msup><mi>a</mi><mo>′</mo></msup></munder><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msubsup><mi>s</mi><mi>j</mi><mo>′</mo></msubsup><mo>,</mo><msup><mi>a</mi><mo>′</mo></msup><mo stretchy="false">)</mo><mo stretchy="false">)</mo></math></div>
+   <div class="eq"><div class="t">Huber loss over a batch of B = 64</div><math display="block"><msub><mi>L</mi><mtext>TD</mtext></msub><mo stretchy="false">(</mo><mi>θ</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>1</mn><mi>B</mi></mfrac><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>B</mi></munderover><msub><mi>ℓ</mi><mn>1</mn></msub><mo stretchy="false">(</mo><msub><mi>y</mi><mi>j</mi></msub><mo>−</mo><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>s</mi><mi>j</mi></msub><mo>,</mo><msub><mi>a</mi><mi>j</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mspace width="2em"/><msub><mi>ℓ</mi><mn>1</mn></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><mfenced open="{" close=""><mtable><mtr><mtd><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mi>x</mi><mn>2</mn></msup></mtd><mtd><mo stretchy="false">|</mo><mi>x</mi><mo stretchy="false">|</mo><mo>≤</mo><mn>1</mn></mtd></mtr><mtr><mtd><mo stretchy="false">|</mo><mi>x</mi><mo stretchy="false">|</mo><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mtd><mtd><mtext>otherwise</mtext></mtd></mtr></mtable></mfenced></math></div>
+   <div class="two">
+    <div class="eq"><div class="t">Target network (soft update)</div><math display="block"><msup><mi>θ</mi><mo>−</mo></msup><mo>←</mo><mi>τ</mi><mi>θ</mi><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>τ</mi><mo stretchy="false">)</mo><msup><mi>θ</mi><mo>−</mo></msup><mo>,</mo><mspace width="1em"/><mi>τ</mi><mo>=</mo><mn>0.005</mn></math></div>
+    <div class="eq"><div class="t">Exploration</div><math display="block"><msub><mi>ε</mi><mi>k</mi></msub><mo>=</mo><mi>max</mi><mo stretchy="false">(</mo><mn>0.05</mn><mo>,</mo><msup><mn>0.96</mn><mi>k</mi></msup><mo stretchy="false">)</mo></math></div>
+   </div>
+   <p class="cap">Settings for the specialist agents: Adam (learning rate 5×10⁻⁴, decayed 1.5% per episode), gradient norm clipped at 5, replay buffer of 20,000. The all-round agent used a 40,000 buffer and 300 episodes. Network, back-propagation, Adam and buffer are hand-written in NumPy: no PyTorch, no Stable-Baselines.</p>
+  </section>
+  <section class="sec hl"><h2><i>5</i>Learning from the rule</h2>
+   <p>Plain DQN was unstable and lost to the rule. So the <b>density rule acts as a teacher</b> (deep Q-learning from demonstrations, Hester et al. 2018): its transitions go into a frozen buffer, a quarter of every batch is drawn from it, and a <b>margin loss</b> keeps the teacher's action ranked on top.</p>
+   <div class="eq"><div class="t">Margin loss and total loss</div><math display="block"><msub><mi>J</mi><mi>E</mi></msub><mo stretchy="false">(</mo><mi>θ</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mi>max</mi><mi>a</mi></munder><mo stretchy="false">[</mo><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>s</mi><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo><mo>+</mo><mi>ℓ</mi><mo stretchy="false">(</mo><msub><mi>a</mi><mi>E</mi></msub><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo><mo stretchy="false">]</mo><mo>−</mo><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>s</mi><mo>,</mo><msub><mi>a</mi><mi>E</mi></msub><mo stretchy="false">)</mo><mspace width="2em"/><mi>L</mi><mo>=</mo><msub><mi>L</mi><mtext>TD</mtext></msub><mo>+</mo><mi>λ</mi><msub><mi>J</mi><mi>E</mi></msub></math></div>
+   <p class="cap"><math><mi>ℓ</mi><mo stretchy="false">(</mo><msub><mi>a</mi><mi>E</mi></msub><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo></math> = 1 if <math><mi>a</mi><mo>≠</mo><msub><mi>a</mi><mi>E</mi></msub></math>, else 0. Margin 1, weight <math><mi>λ</mi><mo>=</mo><mn>1</mn></math>. Each batch: 48 own transitions + 16 teacher transitions.</p>
+   <p style="margin-top:2mm"><span class="lab">Baselines</span> <b>Fixed timer:</b> 40 s green per direction. <b>Density rule</b> (also the teacher): green at least 5 s, then switch if the current pair is empty, the other pair holds over 1.5× as many vehicles, or 40 s is reached.</p>
+  </section>
+  <section class="sec"><h2><i>6</i>Network and training</h2>
+   <!--NETWORK-->
+   <p class="cap" style="text-align:center">15 inputs, two hidden layers of 64, 2 outputs: 5,314 weights.</p>
+   <table class="tbl">
+    <tr><td>Simulator</td><td>SUMO, 30-minute episodes, a new random seed every episode</td></tr>
+    <tr><td>Agents</td><td>Specialists: 120 episodes × 4 seeds on one pattern. All-round: 30 random patterns, chosen on 8 more, tested on 12 more.</td></tr>
+   </table>
+  </section>
+</div>
+
+<section class="results">
+  <div class="sec"><h2><i>7</i>Result: vehicles waiting in five scenarios</h2>
+   <div class="legend"><span><i style="background:#8a8985"></i>Fixed timer</span><span><i style="background:#eb6834"></i>Density rule</span><span><i style="background:#2a78d6"></i>Deep Q-Learning agent</span></div>
+   <!--BARS-->
+   <p class="cap">Mean vehicles waiting over 60 runs per scenario (two separate sets of 30). Bar length is relative to the fixed timer. Percentages are against the fixed timer. Each scenario uses the agent that waited least.</p>
+  </div>
+  <div class="sec"><h2><i>8</i>No single agent wins everywhere</h2>
+   <!--HEAT-->
+   <p class="cap">Mean vehicles waiting, every trained agent on every scenario (30 runs). Green: better than the density rule. Red: worse. Outlined: the agent paired with that scenario in the demo.</p>
+   <ul class="takeaways">
+    <li><b>The density rule beats the fixed timer everywhere</b> (all 16 cells of a separate cars-only grid test, 20 to 98%).</li>
+    <li><b>The best agent waits 5 to 52% less than the rule</b> in four scenarios and ties it in quiet traffic.</li>
+    <li><b>No agent wins everywhere:</b> each scenario gets the agent that suits it.</li>
+   </ul>
+  </div>
+  </section>
+
+<section class="demo">
+  <div class="sec"><h2><i>9</i>Limits and next steps</h2>
+   <div class="lim2">
+    <ul class="limits">
+     <li><b>Simulation only.</b> One junction, <b>one lane per road</b>, two signal phases. Vehicles do turn (10% left, 10% right), but there are no turn lanes and <b>no pedestrians</b> yet.</li>
+     <li><b>Assumed traffic.</b> The vehicle mix and the scenarios are modelled, not counted on a real road.</li>
+    </ul>
+    <ul class="limits">
+     <li><b>Honest reading.</b> Against the density rule the paired agents wait 52% less in Balanced, 5 to 8% less in three others, and tie in quiet traffic. Wins depend on the scenario and the agent.</li>
+     <li><b>Next:</b> turn lanes with protected turn phases, pedestrian crossings, real counts from a Kathmandu junction, then re-train and re-test every agent.</li>
+    </ul>
+   </div>
+   <p style="margin-top:2mm"><span class="tag">Statistics</span> <span class="cap">Welch and paired t-tests, Cohen's d. A verdict needs p &lt; 0.05, a change of at least 5% and at least 2 vehicles. <b>Try the live demo, Signal Studio, at this stand.</b></span></p>
+  </div>
+</section>
+
+<footer class="refs">
+  <div><b>References</b>
+   <ol>
+    <li>Mnih, V. et al. (2015) Human-level control through deep reinforcement learning. <i>Nature</i> 518, 529-533.</li>
+    <li>van Hasselt, H., Guez, A., Silver, D. (2016) Deep reinforcement learning with double Q-learning. <i>AAAI</i> 30.</li>
+    <li>Hester, T. et al. (2018) Deep Q-learning from demonstrations. <i>AAAI</i> 32.</li>
+    <li>Lopez, P.A. et al. (2018) Microscopic traffic simulation using SUMO. <i>ITSC 2018</i>, 2575-2582.</li>
+   </ol></div>
+  <div><b>Code and demo</b><br>Python package <i>traffic_drl</i> and the Signal Studio web app (<i>traffic-drl serve</i>). Full tables: <i>docs/agent_by_scenario.md</i>, <i>docs/results_final.md</i>.</div>
+</footer>
+</div></body></html>
