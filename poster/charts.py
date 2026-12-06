@@ -9,7 +9,7 @@ PAIR = {"Balanced": "generalist", "Morning rush": "dqh_r8", "Tidal swing": "gene
 NAMES = {"generalist": "All-round agent", "dqh_r8": "Uneven roads agent (8 to 1)", "dqh_r4": "Uneven roads agent (4 to 1)",
          "dqh_r2": "Uneven roads agent (2 to 1)", "dqk_tidal": "Kathmandu tidal agent", "dqk_rush": "Kathmandu rush agent",
          "dqk_peak": "Kathmandu peak agent", "dqfd_tidal": "Tidal-flow agent", "dqfd_rush": "Rush-hour agent", "gen": "Early all-round agent"}
-ORDER = ["generalist", "dqh_r8", "dqk_tidal", "dqk_rush", "dqk_peak", "dqh_r2"]
+ORDER = ["generalist", "dqh_r8", "dqk_tidal", "dqk_rush", "dqh_r2"]
 
 
 def load():

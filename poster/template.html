@@ -16,7 +16,7 @@ math[display="block"] { margin: 1mm 0; }
 .top { background: var(--navy); color: #fff; padding: 8mm 20mm 7mm; display: grid; grid-template-columns: 1fr 125mm; gap: 14mm; align-items: end; position: relative; overflow: hidden; }
 .top h1 { font-size: 56pt; line-height: 1.0; font-weight: 800; letter-spacing: -0.03em; }
 .top h1 span { color: #4ade80; }
-.top .sub { margin-top: 4mm; font-size: 23pt; line-height: 1.22; font-weight: 500; color: #cbd5e1; max-width: 400mm; }
+.top .sub { margin-top: 4mm; font-size: 21pt; line-height: 1.22; font-weight: 500; color: #cbd5e1; max-width: 440mm; }
 .who { font-size: 17pt; line-height: 1.45; color: #cbd5e1; border-left: 2mm solid #4ade80; padding-left: 8mm; }
 .who b { display: block; font-size: 27pt; color: #fff; font-weight: 700; margin-bottom: 2mm; }
 .lamp { position: absolute; right: 20mm; top: 14mm; display: none; }
@@ -31,7 +31,7 @@ math[display="block"] { margin: 1mm 0; }
 
 .row1 { display: grid; grid-template-columns: 215mm 1fr; gap: 9mm; padding: 7mm 20mm 0; }
 .row1 .sec { margin: 0; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm 11mm; padding: 7mm 20mm 0; min-height: 0; }
+.cols { display: grid; grid-template-columns: 0.94fr 1.06fr; gap: 6mm 11mm; padding: 7mm 20mm 0; min-height: 0; }
 .col { display: flex; flex-direction: column; gap: 7mm; min-height: 0; }
 .sec { border: 0.8mm solid var(--line); border-radius: 5mm; padding: 4.5mm 7mm 4.5mm; background: #fff; }
 .sec h2 { font-size: 25pt; line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 3mm; display: flex; align-items: center; gap: 5mm; }
@@ -70,7 +70,7 @@ math[display="block"] { margin: 1mm 0; }
 
 .demo { margin: 6mm 20mm 0; }
 .lim2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
-.shot { width: 100%; border-radius: 4mm; border: 0.8mm solid var(--line); display: block; }
+.shot { width: 100%; aspect-ratio: 2292/900; object-fit: cover; object-position: top; margin: 0 auto; border-radius: 4mm; border: 0.8mm solid var(--line); display: block; }
 .limits li { font-size: 16pt; }
 .refs { margin: 6mm 20mm 0; padding: 3mm 0 6mm; border-top: 0.8mm solid var(--line); display: grid; grid-template-columns: 1fr 100mm; gap: 14mm; font-size: 11.5pt; line-height: 1.34; color: var(--muted); }
 .refs b { color: var(--ink); }
@@ -82,7 +82,7 @@ math[display="block"] { margin: 1mm 0; }
 <header class="top">
   <div>
     <h1>Traffic lights that <span>learn</span></h1>
-    <p class="sub">A Deep Q-Network written from scratch, controlling a signal at a Kathmandu-style junction, tested against a fixed timer and a density rule</p>
+    <p class="sub">A from-scratch Deep Q-Network for a Kathmandu-style junction, tested against a fixed timer and a density rule</p>
   </div>
   <div class="who"><b>Shruti Gurung</b>Student ID 2337686<br>Supervisor: Pawan KC<br>CIS013-3 Final Year Project<br>University of Bedfordshire</div>
 </header>
@@ -106,7 +106,6 @@ math[display="block"] { margin: 1mm 0; }
   </section>
   <section class="sec"><h2><i>2</i>How it works</h2>
    <!--PIPELINE-->
-   <p class="cap" style="margin-top:2mm">Every 5 simulated seconds the network reads the junction and picks which pair of roads gets green.</p>
   </section>
 </div>
 <div class="cols">
@@ -116,7 +115,7 @@ math[display="block"] { margin: 1mm 0; }
    <p><span class="lab">Action</span> <math><msub><mi>a</mi><mi>t</mi></msub><mo>∈</mo><mo>{</mo><mtext>N+S green</mtext><mo>,</mo><mtext>E+W green</mtext><mo>}</mo></math>, held for 5 s. Switching inserts 3 s of yellow, so the agent can never jump green to green.</p>
    <p style="margin-top:3mm"><span class="lab">Reward</span> minus the vehicles stuck in queues, charged <i>every simulated second</i>, plus a price for switching.</p>
    <div class="eq"><math display="block"><msub><mi>r</mi><mi>t</mi></msub><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mn>50</mn></mfrac><mo stretchy="false">[</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mn>5</mn></munderover><mo stretchy="false">(</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>4</mn></munderover><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>+</mo><mn>0.1</mn><mi>b</mi><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mo>+</mo><mn>5</mn><mo>·</mo><mn>𝟙</mn><mo stretchy="false">[</mo><msub><mi>a</mi><mi>t</mi></msub><mo>≠</mo><msub><mi>a</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">]</mo><mo stretchy="false">]</mo></math></div>
-   <p class="cap"><math><mi>b</mi></math> = vehicles waiting outside to enter. Charging every second stops the agent hiding congestion by flipping the light; the switch price (5) stops flicker.</p>
+   <p class="cap"><math><mi>b</mi></math> = vehicles waiting outside to enter; the switch price (5) stops flicker.</p>
    <p style="margin-top:3mm"><span class="lab">Policy</span> the action with the highest learned value, and the value follows the Bellman equation (<math><mi>γ</mi><mo>=</mo><mn>0.99</mn></math>):</p>
    <div class="eq"><math display="block"><mi>π</mi><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mi>argmax</mi><mi>a</mi></munder><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>s</mi><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo><mspace width="2em"/><msup><mi>Q</mi><mo>*</mo></msup><mo stretchy="false">(</mo><mi>s</mi><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo><mo>=</mo><mi mathvariant="double-struck">𝔼</mi><mo stretchy="false">[</mo><mi>r</mi><mo>+</mo><mi>γ</mi><munder><mi>max</mi><msup><mi>a</mi><mo>′</mo></msup></munder><msup><mi>Q</mi><mo>*</mo></msup><mo stretchy="false">(</mo><msup><mi>s</mi><mo>′</mo></msup><mo>,</mo><msup><mi>a</mi><mo>′</mo></msup><mo stretchy="false">)</mo><mo stretchy="false">]</mo></math></div>
   </section>
@@ -128,7 +127,7 @@ math[display="block"] { margin: 1mm 0; }
     <div class="eq"><div class="t">Target network (soft update)</div><math display="block"><msup><mi>θ</mi><mo>−</mo></msup><mo>←</mo><mi>τ</mi><mi>θ</mi><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>τ</mi><mo stretchy="false">)</mo><msup><mi>θ</mi><mo>−</mo></msup><mo>,</mo><mspace width="1em"/><mi>τ</mi><mo>=</mo><mn>0.005</mn></math></div>
     <div class="eq"><div class="t">Exploration</div><math display="block"><msub><mi>ε</mi><mi>k</mi></msub><mo>=</mo><mi>max</mi><mo stretchy="false">(</mo><mn>0.05</mn><mo>,</mo><msup><mn>0.96</mn><mi>k</mi></msup><mo stretchy="false">)</mo></math></div>
    </div>
-   <p class="cap">Settings for the specialist agents: Adam (learning rate 5×10⁻⁴, decayed 1.5% per episode), gradient norm clipped at 5, replay buffer of 20,000. The all-round agent used a 40,000 buffer and 300 episodes. Network, back-propagation, Adam and buffer are hand-written in NumPy: no PyTorch, no Stable-Baselines.</p>
+   <p class="cap">5,314 weights (15 → 64 → 64 → 2, ReLU). Specialists: 120 episodes × 4 seeds on one pattern; all-round: 30 random patterns, chosen on 8 more, tested on 12 more (SUMO, 30-minute episodes). Specialist settings: Adam (5×10⁻⁴, decayed 1.5% per episode), gradient clip 5, replay 20,000. All hand-written in NumPy: no PyTorch.</p>
   </section>
   <section class="sec hl"><h2><i>5</i>Learning from the rule</h2>
    <p>Plain DQN was unstable and lost to the rule. So the <b>density rule acts as a teacher</b> (deep Q-learning from demonstrations, Hester et al. 2018): its transitions go into a frozen buffer, a quarter of every batch is drawn from it, and a <b>margin loss</b> keeps the teacher's action ranked on top.</p>
@@ -136,13 +135,9 @@ math[display="block"] { margin: 1mm 0; }
    <p class="cap"><math><mi>ℓ</mi><mo stretchy="false">(</mo><msub><mi>a</mi><mi>E</mi></msub><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo></math> = 1 if <math><mi>a</mi><mo>≠</mo><msub><mi>a</mi><mi>E</mi></msub></math>, else 0. Margin 1, weight <math><mi>λ</mi><mo>=</mo><mn>1</mn></math>. Each batch: 48 own transitions + 16 teacher transitions.</p>
    <p style="margin-top:2mm"><span class="lab">Baselines</span> <b>Fixed timer:</b> 40 s green per direction. <b>Density rule</b> (also the teacher): green at least 5 s, then switch if the current pair is empty, the other pair holds over 1.5× as many vehicles, or 40 s is reached.</p>
   </section>
-  <section class="sec"><h2><i>6</i>Network and training</h2>
-   <!--NETWORK-->
-   <p class="cap" style="text-align:center">15 inputs, two hidden layers of 64, 2 outputs: 5,314 weights.</p>
-   <table class="tbl">
-    <tr><td>Simulator</td><td>SUMO, 30-minute episodes, a new random seed every episode</td></tr>
-    <tr><td>Agents</td><td>Specialists: 120 episodes × 4 seeds on one pattern. All-round: 30 random patterns, chosen on 8 more, tested on 12 more.</td></tr>
-   </table>
+  <section class="sec"><h2><i>6</i>Signal Studio: the live demo</h2>
+   <img class="shot" src="assets/app_wide.png" alt="Signal Studio showing the fixed timer, the density rule and the Deep Q-Learning agent on the same traffic">
+   <p class="cap" style="margin-top:2mm">Screenshot of the web app: the same vehicles for 30 simulated minutes, three timings side by side, one run of the Balanced scenario. The 30-run test in the app then says whether a gap is real or luck.</p>
   </section>
 </div>
 
@@ -154,7 +149,7 @@ math[display="block"] { margin: 1mm 0; }
   </div>
   <div class="sec"><h2><i>8</i>No single agent wins everywhere</h2>
    <!--HEAT-->
-   <p class="cap">Mean vehicles waiting, every trained agent on every scenario (30 runs). Green: better than the density rule. Red: worse. Outlined: the agent paired with that scenario in the demo.</p>
+   <p class="cap">Mean vehicles waiting over 30 runs. Five of the ten trained agents are shown; the other five never waited least in any scenario (all ten: docs/agent_by_scenario.md). Green: better than the density rule. Red: worse. Outlined: the agent paired with that scenario.</p>
    <ul class="takeaways">
     <li><b>The density rule beats the fixed timer everywhere</b> (all 16 cells of a separate cars-only grid test, 20 to 98%).</li>
     <li><b>The best agent waits 5 to 52% less than the rule</b> in four scenarios and ties it in quiet traffic.</li>
