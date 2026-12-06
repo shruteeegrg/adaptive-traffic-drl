@@ -145,8 +145,8 @@ def create_app() -> FastAPI:
         if path.startswith("/api/admin/"):
             return "admin"
         if path.endswith("/approve") or path.endswith("/withdraw"):
-            return "engineer"
-        return "viewer" if method in ("GET", "HEAD") else "analyst"
+            return "admin"
+        return "user"
 
     def current_user(request: Request):
         return auth.user_for(request.cookies.get(COOKIE, "")) if auth.enabled() else None
@@ -188,7 +188,7 @@ def create_app() -> FastAPI:
         password: str = Field(max_length=200)
 
     class NewUserIn(LoginIn):
-        role: str = "analyst"
+        role: str = "user"
         name: str = Field(default="", max_length=60)
 
     class PasswordIn(BaseModel):
@@ -231,6 +231,18 @@ def create_app() -> FastAPI:
         res = JSONResponse({"ok": True})
         res.delete_cookie(COOKIE, path="/")
         return res
+
+    @app.post("/api/auth/signup")
+    def auth_signup(body: NewUserIn, request: Request):
+        """Anyone may create an account. It is always a plain user; only an admin can make another admin."""
+        ip = request.client.host if request.client else ""
+        if not auth.enabled():
+            return deny(409, "Sign-in is not turned on yet, so there is nothing to sign up to.")
+        try:
+            auth.sign_up(body.username, body.password, body.name, ip)
+        except authmod.AuthError as e:
+            return deny(422, str(e))
+        return start_session(request, body.username, body.password, ip)
 
     @app.post("/api/auth/setup")
     def auth_setup(body: NewUserIn, request: Request):
@@ -343,17 +355,30 @@ def create_app() -> FastAPI:
         return d
 
     # ------------------------------------------------------------------- agents
+    # Plain names for the shipped agents (their file names mean nothing to a visitor)
+    AGENT_NAMES = {
+        "gen": ("Early all-round agent", "An earlier all-round agent, trained on cars only."),
+        "dqfd_rush": ("Rush-hour agent", "Trained on heavy morning rush-hour traffic."),
+        "dqfd_tidal": ("Tidal-flow agent", "Trained on traffic where the busy roads swap halfway."),
+        "dqk_rush": ("Kathmandu rush-hour agent", "Trained on rush-hour traffic with a Kathmandu vehicle mix."),
+        "dqk_tidal": ("Kathmandu tidal-flow agent", "Trained on tidal traffic with a Kathmandu vehicle mix."),
+        "dqk_peak": ("Kathmandu peak agent", "Trained on near-capacity traffic with a Kathmandu vehicle mix."),
+        "dqh_r2": ("Uneven roads agent (2 to 1)", "Trained on traffic where the busy roads carry twice the others."),
+        "dqh_r4": ("Uneven roads agent (4 to 1)", "Trained on traffic where the busy roads carry four times the others."),
+        "dqh_r8": ("Uneven roads agent (8 to 1)", "Trained on traffic where the busy roads carry eight times the others."),
+    }
+
     def agents() -> list:
         out = []
         if (core.ROOT / core.GENERALIST).exists():
-            out.append({"id": "generalist", "label": "Generalist agent",
-                        "note": "Trained on 30 randomised client-style patterns (mixed vehicles, turning, quiet to near capacity); not on your exact traffic.",
+            out.append({"id": "generalist", "label": "All-round agent",
+                        "note": "Trained on 30 different traffic patterns (mixed vehicles, turning, quiet to near capacity). It has not seen this exact traffic.",
                         "path": core.GENERALIST})
         jobs = tj.workspace() / "jobs"
         if jobs.exists():
             for r in sorted(jobs.glob("*/result.json"), reverse=True):
-                out.insert(0, {"id": f"job:{r.parent.name}", "label": f"Trained on your traffic ({r.parent.name})",
-                               "note": "Trained here, on the traffic you built. Not tested until you evaluate it.",
+                out.insert(0, {"id": f"job:{r.parent.name}", "label": f"Trained here ({r.parent.name})",
+                               "note": "Trained here, on the traffic you built. Not tested until you check whether the difference is real.",
                                "path": str(r.parent / "model.npz")})
         try:
             manifest = json.loads((core.ROOT / "models" / "manifest.json").read_text())["models"]
@@ -363,10 +388,8 @@ def create_app() -> FastAPI:
             if key == "gen2":                      # this is the generalist above
                 continue
             if (core.ROOT / m["default"]).exists():
-                out.append({"id": f"model:{key}",
-                            "label": "Earlier generalist (cars-only training)" if key == "gen" else f"Specialist: {key}",
-                            "note": f"Trained for {Path(m['scenario']).stem if '/' in m['scenario'] else m['scenario']}.",
-                            "path": m["default"]})
+                name, note = AGENT_NAMES.get(key, (key.replace("_", " ").capitalize() + " agent", f"Trained for {m['scenario']}."))
+                out.append({"id": f"model:{key}", "label": name, "note": note, "path": m["default"]})
         return out
 
     def agent_path(agent_id: str) -> str:

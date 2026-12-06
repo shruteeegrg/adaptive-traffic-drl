@@ -47,13 +47,13 @@ def test_firm_needs_a_hundred_episodes():
 
 def test_fixed_kept_when_nothing_is_clearly_better():
     advice = advisor.recommend(*_comparison(_data(fixed=30, rule=29.5)))   # tiny, not meaningful
-    assert advice["recommended"] == "fixed" and "Keep the current" in advisor.headline(advice)
+    assert advice["recommended"] == "fixed" and "Keep the Fixed Timer" in advisor.headline(advice)
 
 
 def test_dqn_must_beat_the_rule_not_just_the_fixed_timer():
     advice = advisor.recommend(*_comparison(_data(fixed=60, rule=40, dqn=39.5)))
     assert advice["recommended"] == "rule"
-    assert any("not clearly better than the simpler smart timing" in r for r in advice["reasons"])
+    assert any("not clearly better than the simpler Density Based control" in r for r in advice["reasons"])
 
 
 def test_dqn_recommended_when_it_clearly_beats_the_rule():

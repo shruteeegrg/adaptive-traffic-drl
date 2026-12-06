@@ -72,20 +72,20 @@ def recommend(summary: list, episode_rows: list, load_notes=None, metric: str = 
     reasons = []
     if not wins:
         choice = FIXED_LABEL
-        reasons.append("No alternative timing clearly reduced waiting compared with the current timing, so there is no reason to change it.")
+        reasons.append("Neither the Density Based nor the Deep Q-Learning Agent control clearly reduced waiting compared with the Fixed Timer, so there is no reason to change it.")
     else:
         choice = min(wins, key=lambda c: rows[c]["mean"])
         if choice.startswith(DQN_LABEL) and RULE_LABEL in rows:
             vs_rule = _better(vals(choice), vals(RULE_LABEL))
             if vs_rule["verdict"] != "better":
-                reasons.append(f"The learned controller '{choice}' is not clearly better than the simpler smart timing (result: {vs_rule['verdict']}), so smart timing is recommended.")
+                reasons.append(f"The Deep Q-Learning Agent control is not clearly better than the simpler Density Based control (result: {vs_rule['verdict']}), so the Density Based control is recommended.")
                 choice = RULE_LABEL if RULE_LABEL in wins else FIXED_LABEL
             else:
-                reasons.append(f"The learned controller '{choice}' is clearly better than both the current timing and smart timing.")
+                reasons.append("The Deep Q-Learning Agent control is clearly better than both the Fixed Timer and the Density Based control.")
     chosen = rows[choice]
     change = 0.0 if choice == FIXED_LABEL else chosen["change_pct"]
     if choice != FIXED_LABEL and not reasons:
-        reasons.append(f"{choice} clearly reduced waiting compared with the current timing ({change:+.1f}%).")
+        reasons.append(f"{choice} clearly reduced waiting compared with the Fixed Timer ({change:+.1f}%).")
 
     if n < MIN_EPISODES_FOR_CONFIDENCE:
         confidence = "preliminary"
@@ -112,9 +112,9 @@ def recommend(summary: list, episode_rows: list, load_notes=None, metric: str = 
 def headline(advice: dict) -> str:
     c = advice["recommended"]
     if c == FIXED_LABEL:
-        return "Keep the current timing: no alternative was clearly better on this traffic."
-    what = "smart timing (the density rule)" if c == RULE_LABEL else f"the learned controller '{c}'"
-    return (f"Use {what}: {abs(advice['change_vs_fixed_pct']):.0f}% fewer vehicles waiting than the current timing "
+        return "Keep the Fixed Timer: no alternative was clearly better on this traffic."
+    what = "Density Based Traffic Signal Control" if c == RULE_LABEL else "Deep Q-Learning Agent Traffic Signal Control"
+    return (f"Use {what}: {abs(advice['change_vs_fixed_pct']):.0f}% fewer vehicles waiting than the Fixed Timer "
             f"({advice['confidence']}, {advice['episodes']} simulated runs each).")
 
 

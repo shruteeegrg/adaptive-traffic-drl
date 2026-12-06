@@ -161,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
     us = sub.add_parser("users", help="Manage who can sign in to Signal Studio (the first account turns sign-in on)")
     us.add_argument("action", choices=("add", "list", "role", "disable", "enable", "reset-password", "activity"))
     us.add_argument("name", nargs="?", help="User name (lower-case letters, digits, . _ -)")
-    us.add_argument("--role", choices=("viewer", "analyst", "engineer", "admin"), help="For add and role")
+    us.add_argument("--role", choices=("user", "admin"), help="For add and role")
     us.add_argument("--display-name", default="", help="Full name shown on approvals and reports")
 
     serve = sub.add_parser("serve", help="Run the client web application (Signal Studio) on localhost")

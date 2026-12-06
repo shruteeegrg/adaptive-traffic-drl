@@ -11,16 +11,18 @@ const TYPES = [
   { key: "goods", label: "Light goods", color: "#2f9e9e", len: 27, wid: 12 },
 ];
 const CONTROLLERS = [
-  { key: "fixed", name: "Your current timing", color: "#8a8985", sub: "The same green times all day, whatever the traffic does." },
-  { key: "rule", name: "Smart timing", color: "#eb6834", sub: "Counts the vehicles waiting on each road, skips a road nobody is waiting on, and ends a green early when the road empties." },
-  { key: "dqn", name: "Trained agent", color: "#2a78d6", sub: "A neural network that learned its policy in the simulator." },
+  { key: "fixed", name: "Fixed Timer Traffic Signal Control", color: "#8a8985", sub: "The same green times all day, whatever the traffic does." },
+  { key: "rule", name: "Density Based Traffic Signal Control", color: "#eb6834", sub: "Counts the vehicles waiting on each road, skips a road nobody is waiting on, and ends a green early when the road empties." },
+  { key: "dqn", name: "Deep Q-Learning Agent Traffic Signal Control", color: "#2a78d6", sub: "A neural network that learned its timing by practising in the simulator." },
 ];
+const CTRL_NAME = { fixed: "Fixed Timer Traffic Signal Control", rule: "Density Based Traffic Signal Control", dqn: "Deep Q-Learning Agent Traffic Signal Control" };
+const CTRL_SHORT = { fixed: "Fixed Timer", rule: "Density Based", dqn: "Deep Q-Learning Agent" };
 const PRESETS = [
-  { name: "Balanced", rates: { north: 500, east: 500, south: 500, west: 500 }, swap: false },
-  { name: "Morning rush, north–south heavy", rates: { north: 800, east: 350, south: 800, west: 350 }, swap: false },
-  { name: "Tidal swing", rates: { north: 900, east: 300, south: 900, west: 300 }, swap: true },
-  { name: "Near capacity", rates: { north: 850, east: 850, south: 850, west: 850 }, swap: false },
-  { name: "Quiet period", rates: { north: 120, east: 120, south: 120, west: 120 }, swap: false },
+  { name: "Balanced", blurb: "All four roads carry the same traffic.", rates: { north: 500, east: 500, south: 500, west: 500 }, swap: false },
+  { name: "Morning rush", blurb: "North and south are busy, east and west are lighter.", rates: { north: 800, east: 350, south: 800, west: 350 }, swap: false },
+  { name: "Tidal swing", blurb: "The busy roads swap halfway through the 30 minutes.", rates: { north: 900, east: 300, south: 900, west: 300 }, swap: true },
+  { name: "Near capacity", blurb: "Every road is close to the most one lane can carry.", rates: { north: 850, east: 850, south: 850, west: 850 }, swap: false },
+  { name: "Quiet period", blurb: "Few vehicles. A good timing should barely make anyone wait.", rates: { north: 120, east: 120, south: 120, west: 120 }, swap: false },
 ];
 const ORDER = ["east", "north", "west", "south"], YELLOW = 3;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -40,7 +42,7 @@ const LAYOUT_INFO = {
 const roadsOf = (layout) => JUNCTIONS[(LAYOUT_INFO[layout] || LAYOUT_INFO.pairs).junction].roads;
 const junctionOf = (layout) => (LAYOUT_INFO[layout] || LAYOUT_INFO.pairs).junction;
 const DEFAULTS = {
-  phases: "one_road_at_a_time", green: { east: 40, north: 40, west: 40, south: 40 },
+  phases: "pairs", green: { east: 40, north: 40, west: 40, south: 40 },
   rates: { north: 300, east: 200, south: 300, west: 200 },
   mix: { motorcycle: 62, car: 22, bus: 8, goods: 8 },
   turns: { left: 10, right: 10 }, minutes: 30, swap: false,
@@ -106,7 +108,7 @@ function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
   const demo = n >= 1 && n <= 4;
   $$("#steps .nav-item").forEach((b) => {
-    const k = +b.dataset.nav, on = (k === 0 && n === 0) || (k === 5 && n === 5) || (k === 1 && demo);
+    const k = +b.dataset.nav, on = (k === 0 && n === 0) || (k === 7 && n === 7) || (k === 1 && demo);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   $("#substeps").hidden = !demo;
@@ -118,7 +120,7 @@ function goStep(n) {
   });
   window.scrollTo({ top: 0 });
   if (n === 4) syncTrainUI();
-  if (n === 1 && junctionOf(state.t.phases) !== "four_way") { state.t.phases = "one_road_at_a_time"; renderLayout(); }   // the live demo is a four-way junction
+  if (n === 1 && state.t.phases !== "pairs") { state.t.phases = "pairs"; renderLayout(); }   // the demo is a four-way junction, opposite roads together
   if (n === 1) startJunction(); else stopJunction();
   if (n === 5) initDay();
   if (n === 7) loadAdmin().catch((x) => toast(x.message));
@@ -148,9 +150,6 @@ function renderCycle() {
   $("#cycle").textContent = `One full cycle takes ${p.cycle} s (including ${YELLOW} s of yellow after each green). A road waits about ${p.reds} on red.`;
 }
 function renderLayout() {
-  $$("#layout button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.t.phases));
-  $("#layouthint").textContent = isPairs() ? "North and south have green together, then east and west have green together."
-    : "Each road has its own green in turn (east, north, west, south). This is the usual arrangement at a Kathmandu junction.";
   $("#greens").innerHTML = phaseList().map((p) => `<label>${p.label}<input type="number" min="5" max="180" step="1" data-k="${p.key}" value="${state.t.green[p.key]}"></label>`).join("");
   $$("#greens input").forEach((i) => i.addEventListener("input", () => {
     state.t.green[i.dataset.k] = Math.max(5, Math.min(180, +i.value || 5)); renderCycle(); changed();
@@ -200,14 +199,19 @@ function changed() {
 function bindTraffic() {
   const saved = store.get(); if (saved && saved.t) state.t = { ...structuredClone(DEFAULTS), ...saved.t };
   $("#presets").innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.name}</button>`).join("");
-  $("#presets").addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return; const p = PRESETS[+b.dataset.i];
-    const rates = Object.fromEntries(Object.entries(p.rates).map(([k, v]) => [k, isPairs() ? v : Math.round(v / 20) * 10]));   // one road at a time carries about half the volume per road
-    Object.assign(state.t, { rates, swap: p.swap, mix: { ...DEFAULTS.mix }, turns: { ...DEFAULTS.turns }, minutes: 30 });
-    syncInputs(); state.dirty = true; preview(); store.set({ t: state.t });
-    $$("#presets button").forEach((x) => x.classList.toggle("on", x === b));
-  });
-  $("#layout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderLayout(); changed(); });
+  state.t.phases = "pairs";
+  const apply = (i) => {
+    const p = PRESETS[i];
+    Object.assign(state.t, { phases: "pairs", rates: { ...p.rates }, swap: p.swap, mix: { ...DEFAULTS.mix }, turns: { ...DEFAULTS.turns }, minutes: 30 });
+    renderLayout(); syncInputs(); state.dirty = true; preview(); store.set({ t: state.t });
+    $$("#presets button").forEach((x) => x.classList.toggle("on", +x.dataset.i === i)); state.preset = i;
+  };
+  $("#presets").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) apply(+b.dataset.i); });
+  $("#scenarios").innerHTML = PRESETS.map((p, i) => {
+    const per = (r) => `${r.north}${r.north === r.south ? "" : "/" + r.south} north–south · ${r.east}${r.east === r.west ? "" : "/" + r.west} east–west`;
+    return `<button class="scenario" data-i="${i}"><h3>${p.name}</h3><p>${p.blurb}</p><small>${per(p.rates)} vehicles per hour</small><span class="go">Watch this scenario →</span></button>`;
+  }).join("");
+  $("#scenarios").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; apply(+b.dataset.i); goStep(1); });
   APPROACHES.forEach((a) => {
     const input = $("#r-" + a);
     input.addEventListener("input", () => { state.t.rates[a] = Math.max(0, Math.min(1500, +input.value || 0)); changed(); });
@@ -269,7 +273,7 @@ function drawJunction(dt) {
 function buildTrio() {
   $("#trio").innerHTML = activeControllers().map((c) => `
     <div class="card ctl" id="ctl-${c.key}">
-      <h2><i style="background:${c.color}"></i>${c.key === "fixed" ? "Current plan (fixed timer)" : c.name}</h2><p class="sub">${c.key === "fixed" ? `Repeats ${planText().greens} s of green per phase, whatever the traffic does.` : c.sub}</p>
+      <h2><i style="background:${c.color}"></i>${c.name}</h2><p class="sub">${c.key === "fixed" ? `Repeats ${planText().greens} s of green per phase, whatever the traffic does.` : c.sub}</p>
       <div class="lamps"><div class="lamp">Waiting to start</div></div>
       <div class="jsvg"></div>
       <div class="metrics"><div><b data-m="waiting">–</b><span>waiting now</span></div><div><b data-m="arrived">–</b><span>served</span></div><div><b data-m="switches">–</b><span>switches</span></div></div>
@@ -309,12 +313,17 @@ function drawWaitChart(series, total) {
 }
 function verdictText(fin) {
   const f = fin.fixed.mean_total_waiting, r = fin.rule.mean_total_waiting, d = fin.dqn ? fin.dqn.mean_total_waiting : null, pct = (a, b) => Math.round(Math.abs(a - b) / Math.max(b, 1e-9) * 100);
+  const FIX = CTRL_SHORT.fixed, DEN = CTRL_SHORT.rule, DQN = CTRL_SHORT.dqn;
+  const vs = (who, x, base, baseName) => x < base * 0.95 ? `${who} had <b>${pct(x, base)}% fewer vehicles waiting</b> than ${baseName} (${num(x)} vs ${num(base)}).`
+    : x > base * 1.05 ? `${who} had ${pct(x, base)}% more vehicles waiting than ${baseName} (${num(x)} vs ${num(base)}).` : `${who} and ${baseName} were about level (${num(x)} vs ${num(base)}).`;
   const lines = [];
-  if (f < 0.5 && r < 0.5) lines.push("Traffic was so light that every controller kept vehicles moving; there is nothing to separate them.");
-  else lines.push(r < f * 0.95 ? `Smart timing had <b>${pct(r, f)}% fewer vehicles waiting</b> than your current timing (${num(r)} vs ${num(f)}).`
-    : r > f * 1.05 ? `Here your current timing did better than smart timing (${num(f)} vs ${num(r)} vehicles waiting).` : `Smart timing and your current timing were about level (${num(r)} vs ${num(f)}).`);
-  if (d !== null) lines.push(Math.abs(d - r) < Math.max(0.05 * r, 2) ? `The trained agent and smart timing are about level here (${num(d)} vs ${num(r)}).`
-    : d < r ? `The trained agent had <b>${pct(d, r)}% fewer vehicles waiting</b> than smart timing (${num(d)} vs ${num(r)}).` : `Here smart timing did better: the trained agent had ${pct(d, r)}% more vehicles waiting (${num(d)} vs ${num(r)}).`);
+  if (f < 0.5 && r < 0.5) lines.push("Traffic was so light that every timing kept vehicles moving; there is nothing to separate them.");
+  else {
+    lines.push(vs(DEN, r, f, FIX));
+    if (d !== null) lines.push(vs(DQN, d, f, FIX));
+  }
+  if (d !== null && !(f < 0.5 && r < 0.5)) lines.push(Math.abs(d - r) < Math.max(0.05 * r, 2) ? `${DQN} and ${DEN} were about level (${num(d)} vs ${num(r)}).`
+    : d < r ? `${DQN} had ${pct(d, r)}% fewer vehicles waiting than ${DEN} (${num(d)} vs ${num(r)}).` : `${DEN} did better here: ${DQN} had ${pct(d, r)}% more vehicles waiting (${num(d)} vs ${num(r)}).`);
   return `<p>${lines.join("</p><p>")}</p><small>One run is a single sample. The next step repeats it many times on fresh random traffic to see if the difference is real.</small>`;
 }
 async function ensureScenario() {
@@ -357,8 +366,8 @@ async function startCompare() {
 function syncAgentUI() {
   const pairs = isPairs(), sel = $("#agent").closest("label");
   if (sel) sel.style.display = pairs ? "" : "none";
-  $("#comparetitle").textContent = pairs ? "Three timings, the same traffic" : "Your current timing against smart timing, on the same traffic";
-  if (!pairs) $("#agentnote").textContent = "There is no trained agent for this layout yet, so your current timing is compared with smart timing.";
+  $("#comparetitle").textContent = pairs ? "Three timings, the same traffic" : "Fixed timer against density based, on the same traffic";
+  if (!pairs) $("#agentnote").textContent = "There is no trained agent for this layout yet, so the fixed timer is compared with the density based control.";
   else { const a = state.agents.find((x) => x.id === state.agentId); $("#agentnote").textContent = a ? a.note : ""; }
 }
 function syncTrainUI() {
@@ -367,10 +376,9 @@ function syncTrainUI() {
   if (!pairs) $("#tr-est").textContent = "Training your own agent is only available for the 'opposite roads together' layout so far. For one road at a time, the density rule is the recommendation.";
   else trainEstimate();
 }
-/* the agents' internal file names mean nothing to a reader: say what each was trained for */
+/* the server names each agent plainly (see AGENT_NAMES in web/server.py); a training job gets its start time */
 function agentLabel(a) {
-  if (a.id.startsWith("job:")) { const m = a.id.match(/_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})/); return "Trained on your traffic" + (m ? ` (${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]})` : ""); }
-  if (a.id.startsWith("model:")) { const f = (a.note || "").match(/Trained for (.+?)\./); return "Specialist" + (f ? `: ${f[1].replace(/_/g, " ")}` : ""); }
+  if (a.id.startsWith("job:")) { const m = a.id.match(/_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})/); return "Trained here" + (m ? ` (${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]})` : ""); }
   return a.label;
 }
 async function loadAgents(selectId) {
@@ -382,14 +390,13 @@ async function loadAgents(selectId) {
 }
 function bindCompare() {
   $("#agent").addEventListener("change", (e) => { state.agentId = e.target.value; const a = state.agents.find((x) => x.id === state.agentId); $("#agentnote").textContent = a ? a.note : ""; });
-  $("#speed").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.speed = b.dataset.v; $$("#speed button").forEach((x) => x.classList.toggle("on", x === b)); });
   $("#rerun").addEventListener("click", startCompare);
   $("#goEval").addEventListener("click", () => goStep(3));
 }
 
 /* ───────────── step 3: evaluation ───────────── */
 function barChart(evidence, recommended) {
-  const label = (c) => (c === "fixed" ? "Your current timing" : c === "rule" ? "Smart timing" : "Trained agent");
+  const label = (c) => CTRL_SHORT[c];
   const color = (c) => (c === "fixed" ? "#8a8985" : c === "rule" ? "#eb6834" : "#2a78d6");
   const top = Math.max(...evidence.map((e) => e.mean_waiting + (e.ci95 || 0))) * 1.1 || 1, left = 170, width = 520, row = 40, H = evidence.length * row + 30;
   const x = (v) => left + width * v / top;
@@ -404,20 +411,23 @@ function barChart(evidence, recommended) {
   return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="#5d6b78">average vehicles waiting (lower is better; the black line shows the likely range)</text></svg>`;
 }
 function pTxt(p) { return p === null || p === "" || p === undefined ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
-function baselineLine(b) {
+function baselineLine(b, evidence) {
   if (!b) return "";
-  const who = b.given_by_client ? "your current plan" : "a standard 40 s timer (you did not enter your current plan, so this is an assumption)";
-  const lo = Math.min(...b.red_seconds), hi = Math.max(...b.red_seconds);
-  return `<p class="hint" style="margin-bottom:10px">Compared against ${who}: green ${b.green_seconds.join(" / ")} s, cycle ${b.cycle_seconds} s, each road waits ${lo === hi ? lo : lo + " to " + hi} s on red.</p>`;
+  const who = b.given_by_client ? "the fixed plan set on the traffic page" : "a standard 40 s timer (you did not enter a plan, so this is an assumption)";
+  const lo = Math.min(...b.red_seconds), hi = Math.max(...b.red_seconds), wait = (c) => { const e = (evidence || []).find((x) => x.controller === c); return e ? `${num(e.wait_per_vehicle_s)} s` : "—"; };
+  const rows = [["fixed", `green ${b.green_seconds.join(" / ")} s, cycle ${b.cycle_seconds} s (${who}). Each road waits <b>${lo === hi ? lo : lo + " to " + hi} s</b> on red, every cycle.`],
+    ["rule", "green times change with the traffic, so a red wait has no fixed range."],
+    ...((evidence || []).some((e) => e.controller === "dqn") ? [["dqn", "green times change with the traffic, so a red wait has no fixed range."]] : [])];
+  return `<ul class="compared">${rows.map(([c, text]) => `<li><span class="swatch" style="background:${CONTROLLERS.find((x) => x.key === c).color}"></span><span><b>${CTRL_NAME[c]}:</b> ${text} A vehicle waited <b>${wait(c)}</b> on average.</span></li>`).join("")}</ul>`;
 }
 function renderResult(r) {
-  const a = r.advice, ctrl = (c) => (c === "fixed" ? "Your current timing" : c === "rule" ? "Smart timing" : "Trained agent");
+  const a = r.advice, ctrl = (c) => CTRL_NAME[c];
   const rows = a.evidence.map((e) => `<tr><td>${ctrl(e.controller)}</td><td class="n">${num(e.mean_waiting)} ± ${num(e.ci95)}</td><td class="n">${e.controller === "fixed" ? "—" : (e.change_vs_fixed_pct > 0 ? "+" : "") + num(e.change_vs_fixed_pct) + "%"}</td><td class="n">${e.controller === "fixed" ? "—" : pTxt(e.p_welch)}</td><td class="n">${num(e.wait_per_vehicle_s)}</td><td class="n">${Math.round(e.vehicles_per_hour)}</td><td>${e.controller === "fixed" ? "your baseline" : ({ better: "Better", worse: "Worse", tie: "No clear difference", small: "Too small to matter" }[e.verdict] || e.verdict)}</td></tr>`).join("");
   const settings = Object.entries(a.settings).filter(([k]) => k !== "controller").map(([k, v]) => `<tr><td>${k.replace(/_/g, " ").replace(/^./, (s) => s.toUpperCase())}</td><td>${v}</td></tr>`).join("");
   const root = $("#evalresult");
   root.innerHTML = `<div class="result">
     <div class="card headline"><div class="big"></div><span class="tag"></span><ul></ul></div>
-    <div class="card"><h3>What happened</h3>${baselineLine(a.baseline)}${barChart(a.evidence, a.recommended)}
+    <div class="card"><h3>What happened</h3>${baselineLine(a.baseline, a.evidence)}${barChart(a.evidence, a.recommended)}
       <div style="overflow-x:auto"><table><tr><th>Timing</th><th class="n">Vehicles waiting</th><th class="n">Change vs current</th><th class="n">Chance it is luck</th><th class="n">Wait per vehicle (s)</th><th class="n">Vehicles per hour</th><th>Result</th></tr>${rows}</table></div>
       <p class="hint" style="margin-top:8px">"Better" means the difference is unlikely to be luck (chance below 0.05) and big enough to matter (at least 5% and 2 vehicles waiting).</p></div>
     <div class="cols"><div class="card"><h3>What to set at the junction</h3><p><b></b></p><table class="kv">${settings}</table></div>
@@ -456,7 +466,6 @@ function evalEstimate() {
   $("#evaltime").textContent = `Takes about ${min} minute${min > 1 ? "s" : ""}. You can leave the page open.`;
 }
 function bindEval() {
-  $("#runs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.evalRuns = +b.dataset.v; $$("#runs button").forEach((x) => x.classList.toggle("on", x === b)); evalEstimate(); });
   evalEstimate();
   $("#startEval").addEventListener("click", startEval);
 }
@@ -498,7 +507,7 @@ function renderTrained(r) {
   root.innerHTML = `<div class="card trainres"><h3>Training finished</h3>
     <table><tr><th>Training attempt</th><th class="n">Vehicles waiting on check runs</th></tr>
     ${res.seeds.map((s) => `<tr><td>Attempt ${+s.seed + 1}${s.seed === res.chosen_seed ? " (best, kept)" : ""}</td><td class="n">${num(s.mean_total_waiting)}</td></tr>`).join("")}
-    <tr><td>Your current timing, same runs</td><td class="n">${num(ref.fixed)}</td></tr><tr><td>Smart timing, same runs</td><td class="n">${num(ref.rule)}</td></tr></table>
+    <tr><td>${CTRL_NAME.fixed}, same runs</td><td class="n">${num(ref.fixed)}</td></tr><tr><td>${CTRL_NAME.rule}, same runs</td><td class="n">${num(ref.rule)}</td></tr></table>
     <p class="hint" style="margin:10px 0"></p><button class="cta" id="useAgent">Use this agent in the comparison →</button></div>`;
   $(".hint", root).textContent = res.note; root.hidden = false;
   $("#useAgent", root).addEventListener("click", async () => { await loadAgents(r.agent_id); goStep(2); startCompare(); });
@@ -653,9 +662,6 @@ function bindDay() {
   { const card = $("#daytable").closest(".card"), head = card.querySelector(".card-head") || card.firstElementChild;
     head.insertAdjacentElement("afterend", importPanel({ id: "importTraffic", endpoint: "/api/import/traffic", template: "/api/templates/traffic.csv", what: "traffic", layout: () => state.t.phases,
       onData: (a) => { state.day = a.periods.map((p) => ({ label: p.label, hours: p.hours, rates: p.rates })); renderDayRows(); return `Filled in ${state.day.length} parts of the day. Check the numbers in the table.`; } })); }
-  $("#choosePlan").addEventListener("click", () => goStep(5));
-  $("#chooseLive").addEventListener("click", () => goStep(1));
-  $("#goDay").addEventListener("click", () => goStep(5));
   $("#daylayout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.t.phases = b.dataset.v; renderDayJunction(); store.set({ t: state.t }); });
   $("#junctionshape").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || b.dataset.v === junctionOf(state.t.phases)) return;
@@ -863,76 +869,130 @@ function renderImpact(panel, res) {
 
 /* ───────────── start ───────────── */
 /* ───────────── sign-in, roles, approval ───────────── */
-const RANKS = ["viewer", "analyst", "engineer", "admin"];
-const can = (role) => !!(state.me && state.me.user && RANKS.indexOf(state.me.user.role) >= RANKS.indexOf(role));
+const can = (role) => !!(state.me && state.me.user && (state.me.user.role === role || state.me.user.role === "admin"));
+const NAME_RULE = 'pattern="[a-z0-9][a-z0-9._\\-]{2,39}" title="3 to 40 characters: lower-case letters, digits, . _ -"';
+
+/* the sign-in / sign-up page: a whole page, not a pop-up. `mode` is login, signup, setup or password */
 function showGate(mode) {
   const f = $("#gateForm"), gate = $("#gate");
   if (!gate.hidden && f.dataset.mode === mode) return;          // a late failed request must not wipe what the person is typing
-  const field = (n, label, type = "text", extra = "") => `<label>${label}<input name="${n}" type="${type}" ${extra}></label>`;
+  if (!gate.hidden && mode === "login" && f.dataset.mode === "signup") return;   // ...nor flip "create account" back to "sign in"
+  const field = (n, label, type = "text", extra = "", hint = "") => `<div class="field"><label for="g-${n}">${label}</label><input id="g-${n}" name="${n}" type="${type}" ${extra}>${hint ? `<small class="hint" id="g-${n}-hint">${hint}</small>` : ""}</div>`;
+  const pw = (n, label, autocomplete, hint) => field(n, label, "password", `required minlength=10 autocomplete="${autocomplete}"${hint ? ` aria-describedby="g-${n}-hint"` : ""}`, hint);
+  const show = `<label class="check showpw"><input type="checkbox" id="g-show"> Show password</label>`;
+  const tabs = `<div class="tabs auth-tabs" role="tablist" aria-label="Sign in or create an account">
+      <button type="button" role="tab" id="tab-login" aria-selected="${mode === "login"}" data-mode="login">Sign in</button>
+      <button type="button" role="tab" id="tab-signup" aria-selected="${mode === "signup"}" data-mode="signup">Create account</button></div>`;
+  const must = state.me && state.me.user && state.me.user.must_change;
   const forms = {
-    login: ["Sign in to Signal Studio", field("username", "User name", "text", 'autocomplete="username" required autocapitalize="none"') + field("password", "Password", "password", 'autocomplete="current-password" required'), "Sign in"],
-    setup: ["Turn on sign-in", `<p class="hint">This creates the first account, an admin. Everyone must then sign in, and approvals will show who gave them.</p>` + field("name", "Your full name", "text", "required maxlength=60") + field("username", "User name", "text", 'required autocapitalize="none" autocomplete="username" pattern="[a-z0-9][a-z0-9._-]{2,39}" title="3 to 40 characters: lower-case letters, digits, . _ -"') + field("password", "Password (at least 10 characters)", "password", 'required minlength=10 autocomplete="new-password"'), "Create admin account"],
-    password: [state.me && state.me.user && state.me.user.must_change ? "Choose your own password" : "Change your password", field("old", "Current password", "password", 'required autocomplete="current-password"') + field("new", "New password (at least 10 characters)", "password", 'required minlength=10 autocomplete="new-password"'), "Save password"],
+    login: { title: "Welcome back", lead: "Sign in to watch the demo.", tabs: true, submit: "Sign in",
+      body: field("username", "User name", "text", 'autocomplete="username" required autocapitalize="none" spellcheck="false"') + field("password", "Password", "password", 'autocomplete="current-password" required') + show },
+    signup: { title: "Create your account", lead: "It takes a few seconds. You can then watch the demo and train an agent.", tabs: true, submit: "Create account",
+      body: field("name", "Full name", "text", 'required maxlength=60 autocomplete="name"') + field("username", "User name", "text", `required autocapitalize="none" spellcheck="false" autocomplete="username" ${NAME_RULE} aria-describedby="g-username-hint"`, "3 to 40 characters: lower-case letters, digits, . _ -")
+        + pw("password", "Password", "new-password", "At least 10 characters. Avoid common words and your own name.") + show },
+    setup: { title: "Turn on sign-in", lead: "This creates the first account, an admin. After this, everyone signs in or creates an account.", tabs: false, submit: "Create admin account",
+      body: field("name", "Your full name", "text", "required maxlength=60") + field("username", "User name", "text", `required autocapitalize="none" autocomplete="username" ${NAME_RULE} aria-describedby="g-username-hint"`, "3 to 40 characters: lower-case letters, digits, . _ -") + pw("password", "Password", "new-password", "At least 10 characters.") + show },
+    password: { title: must ? "Choose your own password" : "Change your password", lead: must ? "An admin set a temporary password. Choose one only you know." : "", tabs: false, submit: "Save password",
+      body: field("old", "Current password", "password", 'required autocomplete="current-password"') + pw("new", "New password", "new-password", "At least 10 characters.") + show },
   }[mode];
-  f.innerHTML = `<h2 id="gateTitle">${forms[0]}</h2>${forms[1]}<div class="actions-row"><button class="cta" type="submit">${forms[2]}</button>${mode === "login" ? "" : '<button class="ghost" type="button" id="gateCancel">Cancel</button>'}</div><p class="field-error" role="alert" hidden></p>`;
-  f.dataset.mode = mode; gate.hidden = false;
+  f.innerHTML = `${forms.tabs ? tabs : ""}<h2 id="gateTitle">${forms.title}</h2>${forms.lead ? `<p class="auth-lead">${forms.lead}</p>` : ""}
+    <div class="auth-fields">${forms.body}</div>
+    <p class="field-error" role="alert" hidden></p>
+    <button class="cta wide" type="submit">${forms.submit}</button>
+    ${mode === "password" && !must ? '<button class="ghost wide" type="button" id="gateCancel">Cancel</button>' : ""}`;
+  f.dataset.mode = mode; gate.hidden = false; document.body.classList.add("gated");
   const first = $("input", f); if (first) first.focus();
-  const cancel = $("#gateCancel"); if (cancel) cancel.onclick = () => { gate.hidden = true; };
-  if (mode === "password" && state.me && state.me.user && state.me.user.must_change) { const x = $("#gateCancel"); if (x) x.remove(); }
+  const sh = $("#g-show"); if (sh) sh.addEventListener("change", () => $$("input[type=password], input[data-pw]", f).forEach((i) => { i.type = sh.checked ? "text" : "password"; i.dataset.pw = "1"; }));
+  const cancel = $("#gateCancel"); if (cancel) cancel.onclick = () => { gate.hidden = true; document.body.classList.remove("gated"); };
+  $$("[data-mode]", f).forEach((b) => b.addEventListener("click", () => { f.dataset.mode = ""; showGate(b.dataset.mode); }));
 }
 $("#gateForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const f = e.currentTarget, v = Object.fromEntries(new FormData(f)), err = $(".field-error", f), mode = f.dataset.mode;
+  const f = e.currentTarget, err = $(".field-error", f), mode = f.dataset.mode;
   err.hidden = true;
+  if (!f.checkValidity()) {
+    const bad = $("input:invalid", f); err.hidden = false;
+    err.textContent = "⚠ " + (bad && bad.validity.patternMismatch ? "The user name must be 3 to 40 characters: lower-case letters, digits, . _ -" : bad && bad.validity.tooShort ? "The password must be at least 10 characters." : "Please fill in every field."); if (bad) bad.focus(); return;
+  }
+  const v = Object.fromEntries(new FormData(f)), btn = $("button[type=submit]", f); btn.disabled = true;
   try {
     if (mode === "login") await api("/api/auth/login", { body: v });
+    else if (mode === "signup") await api("/api/auth/signup", { body: v });
     else if (mode === "setup") await api("/api/auth/setup", { body: v });
     else await api("/api/auth/password", { body: v });
-    if (mode !== "password") { location.reload(); return; }       // start afresh now that the person is known
-    $("#gate").hidden = true; await loadMe();
-  } catch (x) { err.hidden = false; err.textContent = "⚠ " + x.message; }
+    if (mode !== "password") { location.hash = ""; location.reload(); return; }       // start afresh now that the person is known
+    $("#gate").hidden = true; document.body.classList.remove("gated"); await loadMe();
+  } catch (x) { err.hidden = false; err.textContent = "⚠ " + x.message; btn.disabled = false; }
 });
 async function loadMe() {
   try { state.me = await api("/api/auth/me"); } catch (_) { return; }
   const { enabled, user } = state.me;
   $("#account").hidden = !user; $("#opennote").hidden = enabled;
-  $("#adminBtn").hidden = !can("admin");
+  const admin = !!user && user.role === "admin";
+  document.body.classList.toggle("is-admin", admin);
   if (user) { $("#whoName").textContent = user.name; $("#whoRole").textContent = user.role; }
   if ($("#approvalbox")) renderApproval(state.approval);
   if (enabled && !user) showGate("login"); else if (user && user.must_change) { $("#gateForm").dataset.mode = ""; showGate("password"); }
+  else if (admin) goStep(7);                                    // the admin's only pages are people and roles
 }
 $("#signOut").addEventListener("click", async () => { try { await api("/api/auth/logout", { method: "POST" }); } catch (_) {} location.hash = ""; location.reload(); });
 $("#pwBtn").addEventListener("click", () => showGate("password"));
 $("#turnOn").addEventListener("click", () => showGate("setup"));
-$("#adminBtn").addEventListener("click", () => goStep(7));
 
-async function loadAdmin() {
-  const [{ users, roles }, { activity }] = await Promise.all([api("/api/admin/users"), api("/api/admin/activity")]);
-  $("#newrole").innerHTML = RANKS.map((r) => `<option value="${r}" ${r === "analyst" ? "selected" : ""}>${r} — ${roles[r]}</option>`).join("");
+/* ───────────── admin: people and roles ───────────── */
+const ACTION_TEXT = { login: "signed in", logout: "signed out", login_failed: "wrong password", login_blocked: "sign-in blocked", locked: "locked after wrong passwords", user_added: "account created", role_changed: "role changed",
+  user_disabled: "switched off", user_enabled: "switched on", password_reset: "password reset", password_changed: "changed own password", plan_approved: "approved a plan", approval_withdrawn: "withdrew approval", refused: "refused" };
+const admin = { users: [], activity: [], query: "" };
+function renderAdmin() {
+  const users = admin.users, active = users.filter((u) => !u.disabled).length;
+  const todays = new Set(admin.activity.filter((a) => a.action === "login" && a.at.startsWith(new Date().toLocaleDateString("sv-SE"))).map((a) => a.who)).size;
+  $("#adminstats").innerHTML = [["People", users.length, "accounts in total"], ["Admins", users.filter((u) => u.role === "admin").length, "can manage roles"], ["Switched off", users.length - active, "cannot sign in"], ["Signed in today", todays, "different people"]]
+    .map(([l, v, s]) => `<div class="tile"><span class="tile-label">${l}</span><span class="tile-value">${v}</span><span class="tile-sub">${s}</span></div>`).join("");
+  const last = {}; admin.activity.forEach((a) => { if (a.action === "login" && !last[a.who]) last[a.who] = a.at; });
+  const q = admin.query.trim().toLowerCase(), shown = users.filter((u) => !q || u.username.includes(q) || u.name.toLowerCase().includes(q));
   const body = $("#usertable tbody"); body.innerHTML = "";
-  users.forEach((u) => {
-    const tr = el("tr", {}, `<td></td><td></td><td><select aria-label="Role for ${u.username}">${RANKS.map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select></td><td></td><td class="row-actions"><button class="ghost" data-act="toggle"></button><button class="ghost" data-act="reset">Reset password</button></td>`);
-    const tds = tr.querySelectorAll("td"); tds[0].textContent = u.name; tds[1].textContent = u.username;
-    tds[3].innerHTML = `<span class="pill ${u.disabled ? "bad" : "good"}">${u.disabled ? "switched off" : "on"}</span>`;
+  shown.forEach((u) => {
+    const tr = el("tr", {}, `<td><span class="cell-title"></span><small class="hrs"></small></td><td><select aria-label="Role"><option value="user">user</option><option value="admin">admin</option></select></td><td></td><td class="muted"></td><td><div class="row-actions"><button class="ghost" data-act="toggle"></button><button class="ghost" data-act="reset">Reset password</button></div></td>`);
+    $(".cell-title", tr).textContent = u.name; $(".hrs", tr).textContent = "@" + u.username;
+    const sel = $("select", tr); sel.value = u.role; sel.setAttribute("aria-label", `Role for ${u.username}`);
+    $$("td", tr)[2].innerHTML = `<span class="pill ${u.disabled ? "bad" : "good"}">${u.disabled ? "Switched off" : "Active"}</span>`;
+    $$("td", tr)[3].textContent = last[u.username] || "Never";
     $("[data-act=toggle]", tr).textContent = u.disabled ? "Switch on" : "Switch off";
-    $("select", tr).addEventListener("change", async (e) => { try { await api(`/api/admin/users/${u.username}/role`, { body: { role: e.target.value } }); toast("Role changed."); loadAdmin(); } catch (x) { toast(x.message); loadAdmin(); } });
-    $("[data-act=toggle]", tr).addEventListener("click", async () => { try { await api(`/api/admin/users/${u.username}/disabled`, { body: { disabled: !u.disabled } }); loadAdmin(); } catch (x) { toast(x.message); } });
-    $("[data-act=reset]", tr).addEventListener("click", async () => {
-      const pw = prompt(`New temporary password for ${u.username} (at least 10 characters). They will have to change it.`);
-      if (!pw) return;
-      try { await api(`/api/admin/users/${u.username}/password`, { body: { password: pw } }); toast("Password reset."); loadAdmin(); } catch (x) { toast(x.message); }
+    const confirmRow = (html, onYes) => {
+      const old = tr.nextElementSibling; if (old && old.classList.contains("inline-row")) old.remove();
+      const row = el("tr", { className: "inline-row" }, `<td colspan="5"><form class="inline-form">${html}<button class="cta" type="submit">Confirm</button><button class="ghost" type="button" data-cancel>Cancel</button><span class="field-error" role="alert" hidden></span></form></td>`);
+      tr.after(row); const input = $("input", row); (input || $("button", row)).focus();
+      $("[data-cancel]", row).onclick = () => { row.remove(); sel.value = u.role; };
+      $("form", row).onsubmit = async (e) => { e.preventDefault(); try { await onYes($("input", row) && $("input", row).value); toast("Saved."); await loadAdmin(); } catch (x) { const m = $(".field-error", row); m.hidden = false; m.textContent = "⚠ " + x.message; } };
+    };
+    sel.addEventListener("change", () => {
+      const to = sel.value;
+      confirmRow(`<p>${to === "admin" ? `Make <b></b> an admin? An admin can see everyone and change roles.` : `Make <b></b> a regular user? They lose access to this page.`}</p>`, () => api(`/api/admin/users/${u.username}/role`, { body: { role: to } }));
+      $("b", tr.nextElementSibling).textContent = u.name;
+    });
+    $("[data-act=toggle]", tr).addEventListener("click", () => confirmRow(`<p>${u.disabled ? "Switch" : "Switch off"} <b></b>${u.disabled ? " back on?" : "? They are signed out and cannot sign in until you switch them on."}</p>`, () => api(`/api/admin/users/${u.username}/disabled`, { body: { disabled: !u.disabled } })));
+    $("[data-act=toggle]", tr).addEventListener("click", () => { $("b", tr.nextElementSibling).textContent = u.name; });
+    $("[data-act=reset]", tr).addEventListener("click", () => {
+      confirmRow(`<label>Temporary password for <b></b><input type="password" required minlength="10" autocomplete="new-password"></label><small class="hint">At least 10 characters. They must choose their own at the next sign-in.</small>`, (pw) => api(`/api/admin/users/${u.username}/password`, { body: { password: pw } }));
+      $("b", tr.nextElementSibling).textContent = u.name;
     });
     body.append(tr);
   });
+  $("#usercount").textContent = shown.length ? `Showing ${shown.length} of ${users.length} people.` : "No one matches that search.";
   const act = $("#activitytable tbody"); act.innerHTML = "";
-  activity.forEach((a) => { const tr = el("tr", {}, "<td></td><td></td><td></td><td></td>"); const t = tr.querySelectorAll("td"); t[0].textContent = a.at; t[1].textContent = a.who; t[2].textContent = a.action.replace(/_/g, " "); t[3].textContent = [a.target, a.note, a.role].filter(Boolean).join(" · "); act.append(tr); });
+  admin.activity.forEach((a) => { const tr = el("tr", {}, "<td></td><td></td><td></td><td></td>"); const c = tr.querySelectorAll("td"); c[0].textContent = a.at; c[1].textContent = a.who; c[2].textContent = ACTION_TEXT[a.action] || a.action.replace(/_/g, " "); c[3].textContent = [a.target !== a.who ? a.target : "", a.note, a.role].filter(Boolean).join(" · "); act.append(tr); });
 }
-$("#adduser").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const f = e.currentTarget, v = Object.fromEntries(new FormData(f)), err = $(".field-error", f), ok = $(".import-ok", f);
-  err.hidden = true; ok.textContent = "";
-  try { await api("/api/admin/users", { body: v }); ok.textContent = `Added ${v.username}. They will choose their own password when they first sign in.`; f.reset(); loadAdmin(); }
-  catch (x) { err.hidden = false; err.textContent = "⚠ " + x.message; }
+async function loadAdmin() {
+  const [{ users }, { activity }] = await Promise.all([api("/api/admin/users"), api("/api/admin/activity")]);
+  admin.users = users; admin.activity = activity; renderAdmin();
+}
+$("#usersearch").addEventListener("input", (e) => { admin.query = e.target.value; renderAdmin(); });
+$$('[role=tab][data-tab]').forEach((b) => b.addEventListener("click", () => {
+  $$('[role=tab][data-tab]').forEach((x) => { const on = x === b; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; $("#panel-" + x.dataset.tab).hidden = !on; });
+}));
+$('.tabs[aria-label="Admin sections"]').addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const tabs = $$('[role=tab][data-tab]'), i = tabs.findIndex((x) => x.getAttribute("aria-selected") === "true"), n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; n.click(); n.focus();
 });
 
 /* approval of a finished plan: shown to everyone, given or withdrawn by an engineer or admin */
@@ -943,7 +1003,7 @@ function renderApproval(ap) {
   let html = approved ? `<p><span class="pill good">Approved</span> by <b></b> (${ap.role}) on ${ap.at}.${ap.note ? " Note: <i></i>" : ""}</p>`
     : ap ? `<p><span class="pill warn">Approval withdrawn</span> by <b></b> on ${ap.at}.</p>` : `<p><span class="pill flat">Not approved yet</span> <span class="hint">An engineer approves a plan once they have reviewed it.</span></p>`;
   if (!signed && !ap) html = `<p><span class="pill flat">Not approved yet</span> <span class="hint">Turn on sign-in so that an engineer can approve this plan under their own name.</span></p>`;
-  box.innerHTML = html + (can("engineer") ? `<div class="actions-row"><label class="grow">Note (optional)<input id="approvalNote" maxlength="300"></label><button class="cta" id="approveBtn">${approved ? "Approve again" : "Approve this plan"}</button>${approved ? '<button class="ghost" id="withdrawBtn">Withdraw approval</button>' : ""}</div>` : "");
+  box.innerHTML = html + (can("admin") ? `<div class="actions-row"><label class="grow">Note (optional)<input id="approvalNote" maxlength="300"></label><button class="cta" id="approveBtn">${approved ? "Approve again" : "Approve this plan"}</button>${approved ? '<button class="ghost" id="withdrawBtn">Withdraw approval</button>' : ""}</div>` : "");
   if (ap && $("b", box)) { $("b", box).textContent = ap.name; const i = $("i", box); if (i) i.textContent = ap.note; }
   const send = async (what) => { try { const r = await api(`/api/day/${state.dayId}/${what}`, { body: { note: $("#approvalNote").value } }); renderApproval(r.approval); } catch (x) { toast(x.message); } };
   const a = $("#approveBtn"); if (a) a.addEventListener("click", () => send("approve"));

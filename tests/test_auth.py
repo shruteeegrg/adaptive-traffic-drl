@@ -34,7 +34,7 @@ def test_no_accounts_means_open_mode_and_the_first_account_turns_sign_in_on(a):
 
 
 def test_passwords_are_hashed_and_the_file_is_private(a):
-    a.add_user("ram.analyst", GOOD, "analyst")
+    a.add_user("ram.analyst", GOOD, "user")
     raw = a.users_path.read_text()
     assert GOOD not in raw and "scrypt" not in raw and json.loads(raw)["ram.analyst"]["hash"]
     assert stat.S_IMODE(os.stat(a.users_path).st_mode) == 0o600
@@ -42,34 +42,34 @@ def test_passwords_are_hashed_and_the_file_is_private(a):
 
 def test_weak_passwords_are_refused_and_ordinary_long_ones_are_not(a):
     with pytest.raises(auth.AuthError, match="at least 10"):
-        a.add_user("ram.analyst", "short1", "analyst")
+        a.add_user("ram.analyst", "short1", "user")
     with pytest.raises(auth.AuthError, match="too easy"):
-        a.add_user("ramesh", "ramesh-2026-abc", "viewer")                # contains the user name
+        a.add_user("ramesh", "ramesh-2026-abc", "user")                # contains the user name
     with pytest.raises(auth.AuthError, match="too easy"):
-        a.add_user("ram.x", "letmein123", "viewer")                      # on the common list
+        a.add_user("ram.x", "letmein123", "user")                      # on the common list
     with pytest.raises(auth.AuthError, match="repeats"):
-        a.add_user("ram.y", "aaaaaaaaaaaaaa", "viewer")
-    a.add_user("ram.z", "Password123", "viewer")                         # long enough, not common: allowed
+        a.add_user("ram.y", "aaaaaaaaaaaaaa", "user")
+    a.add_user("ram.z", "Password123", "user")                         # long enough, not common: allowed
 
 
 @pytest.mark.parametrize("name", ["ab", "Has Space", "-lead", "x" * 41, "semi;colon"])
 def test_bad_user_names_are_refused(a, name):
     with pytest.raises(auth.AuthError, match="user name"):
-        a.add_user(name, GOOD, "viewer")
+        a.add_user(name, GOOD, "user")
 
 
 def test_duplicate_names_and_unknown_roles_are_refused(a):
-    a.add_user("ram.analyst", GOOD, "analyst")
+    a.add_user("ram.analyst", GOOD, "user")
     with pytest.raises(auth.AuthError, match="taken"):
-        a.add_user("RAM.analyst", GOOD, "viewer")
+        a.add_user("RAM.analyst", GOOD, "user")
     with pytest.raises(auth.AuthError, match="role"):
         a.add_user("x.y.z", GOOD, "superuser")
 
 
 def test_login_logout_and_the_session_expires(a):
-    a.add_user("ram.analyst", GOOD, "analyst")
+    a.add_user("ram.analyst", GOOD, "user")
     token, user = a.login("Ram.Analyst", GOOD)
-    assert user["username"] == "ram.analyst" and a.user_for(token)["role"] == "analyst"
+    assert user["username"] == "ram.analyst" and a.user_for(token)["role"] == "user"
     a.clock_.t += auth.SESSION_IDLE_SECONDS + 1                      # unused for too long
     assert a.user_for(token) is None
     token, _ = a.login("ram.analyst", GOOD)
@@ -84,7 +84,7 @@ def test_login_logout_and_the_session_expires(a):
 
 
 def test_wrong_passwords_lock_the_name_for_five_minutes_without_revealing_which_part_was_wrong(a):
-    a.add_user("ram.analyst", GOOD, "analyst")
+    a.add_user("ram.analyst", GOOD, "user")
     for _ in range(auth.LOCK_AFTER):
         with pytest.raises(auth.AuthError, match="user name or password is not right"):
             a.login("ram.analyst", "wrong-password-1")
@@ -98,7 +98,7 @@ def test_wrong_passwords_lock_the_name_for_five_minutes_without_revealing_which_
 
 def test_disabling_a_person_ends_their_sessions_and_blocks_sign_in(a):
     a.add_user("sita.admin", GOOD, "admin")
-    a.add_user("ram.analyst", GOOD, "analyst")
+    a.add_user("ram.analyst", GOOD, "user")
     token, _ = a.login("ram.analyst", GOOD)
     a.set_disabled("ram.analyst", True, by="sita.admin")
     assert a.user_for(token) is None
@@ -111,16 +111,16 @@ def test_disabling_a_person_ends_their_sessions_and_blocks_sign_in(a):
 def test_there_is_always_one_active_admin(a):
     a.add_user("sita.admin", GOOD, "admin")
     with pytest.raises(auth.AuthError, match="at least one active admin"):
-        a.set_role("sita.admin", "viewer", by="sita.admin")
+        a.set_role("sita.admin", "user", by="sita.admin")
     with pytest.raises(auth.AuthError, match="at least one active admin"):
         a.set_disabled("sita.admin", True, by="sita.admin")
     a.add_user("hari.admin", GOOD, "admin")
-    a.set_role("sita.admin", "engineer", by="hari.admin")
-    assert a.public("sita.admin")["role"] == "engineer"
+    a.set_role("sita.admin", "user", by="hari.admin")
+    assert a.public("sita.admin")["role"] == "user"
 
 
 def test_changing_and_resetting_passwords(a):
-    a.add_user("ram.analyst", GOOD, "analyst")
+    a.add_user("ram.analyst", GOOD, "user")
     with pytest.raises(auth.AuthError, match="not right"):
         a.change_password("ram.analyst", "wrong-old-one", "another-good-pass-9")
     with pytest.raises(auth.AuthError, match="different"):
@@ -136,7 +136,7 @@ def test_changing_and_resetting_passwords(a):
 
 
 def test_the_activity_log_records_who_did_what_and_never_the_password(a):
-    a.add_user("ram.analyst", GOOD, "analyst", by="sita.admin")
+    a.add_user("ram.analyst", GOOD, "user", by="sita.admin")
     with pytest.raises(auth.AuthError):
         a.login("ram.analyst", "wrong-password-1", ip="10.0.0.5")
     a.login("ram.analyst", GOOD)
@@ -146,8 +146,8 @@ def test_the_activity_log_records_who_did_what_and_never_the_password(a):
 
 
 def test_role_ranking():
-    assert auth.allowed("admin", "viewer") and auth.allowed("engineer", "analyst") and not auth.allowed("analyst", "engineer")
-    assert not auth.allowed("viewer", "analyst") and not auth.allowed("nonsense", "viewer")
+    assert auth.allowed("admin", "user") and auth.allowed("user", "user") and not auth.allowed("user", "admin")
+    assert not auth.allowed("nonsense", "user")
 
 
 def test_cli_users_list_and_role(tmp_path, monkeypatch, capsys):
@@ -155,8 +155,8 @@ def test_cli_users_list_and_role(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setenv("TRAFFIC_DRL_HOME", str(tmp_path))
     from traffic_drl.auth import Auth
-    Auth(tmp_path / "auth").add_user("amit.k", "long-enough-pass", "analyst", "Amit K")
-    assert cli.main(["users", "role", "amit.k", "--role", "engineer"]) == 0
+    Auth(tmp_path / "auth").add_user("amit.k", "long-enough-pass", "user", "Amit K")
+    assert cli.main(["users", "role", "amit.k", "--role", "admin"]) == 0
     assert cli.main(["users", "list"]) == 0
     assert "amit.k" in capsys.readouterr().out
     assert cli.main(["users", "disable", "nobody"]) == 2

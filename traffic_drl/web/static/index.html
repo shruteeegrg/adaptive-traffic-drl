@@ -9,7 +9,27 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the main content</a>
-<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gateTitle"><form class="card gate-card" id="gateForm"></form></div>
+<div class="auth-page" id="gate" hidden>
+  <section class="auth-aside" aria-label="About Signal Studio">
+    <div class="brand on-dark">
+      <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4" fill="#ffffff"/><circle cx="12" cy="7" r="2.2" fill="#dc2626"/><circle cx="12" cy="12" r="2.2" fill="#eab308"/><circle cx="12" cy="17" r="2.2" fill="#16a34a"/></svg>
+      <span>Signal Studio</span>
+    </div>
+    <div class="auth-pitch">
+      <h2>See how an adaptive traffic light thinks.</h2>
+      <p>Watch three ways of timing the same busy four-way junction side by side, then check whether the difference is real.</p>
+      <ul class="auth-points">
+        <li><b>Fixed timer</b><span>Green times that never change.</span></li>
+        <li><b>Density based</b><span>Counts the vehicles waiting and moves green to where they are.</span></li>
+        <li><b>Deep Q-Learning agent</b><span>A neural network that learned to time the lights by practising in a simulator.</span></li>
+      </ul>
+    </div>
+    <p class="auth-foot">Simulation only, on assumed traffic. Not yet checked against counts taken at a real junction.</p>
+  </section>
+  <section class="auth-main" aria-labelledby="gateTitle">
+    <form class="auth-card" id="gateForm" novalidate></form>
+  </section>
+</div>
 <div class="app">
 <aside class="sidebar">
   <div class="brand">
@@ -18,8 +38,8 @@
   </div>
   <nav class="nav" id="steps" aria-label="Main">
     <button class="nav-item" data-nav="0" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
-    <button class="nav-item" data-nav="5"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Plan the day</button>
     <button class="nav-item" data-nav="1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Live demo</button>
+    <button class="nav-item" data-nav="7" id="peopleNav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/></svg>People and roles</button>
   </nav>
   <div class="subnav" id="substeps" hidden aria-label="Live demo steps">
     <button data-step="1" class="on"><b>1</b> Traffic</button>
@@ -30,7 +50,7 @@
   </div>
   <div class="account" id="account" hidden>
     <p class="account-who"><b id="whoName"></b> <span class="pill flat" id="whoRole"></span></p>
-    <div class="account-actions"><button class="ghost" id="adminBtn" hidden>People and activity</button><button class="ghost" id="pwBtn">Change password</button><button class="ghost" id="signOut">Sign out</button></div>
+    <div class="account-actions"><button class="ghost" id="pwBtn">Change password</button><button class="ghost" id="signOut">Sign out</button></div>
   </div>
   <div class="open-note" id="opennote" hidden><b>Sign-in is off.</b> Anyone who can open this page can use it, and approvals cannot be recorded. <button class="linkbtn" id="turnOn">Turn on sign-in</button></div>
   <p class="side-note">Advice from a simulation. An engineer should review it before anything changes at a junction. <a href="#how-we-tested" data-goto="6">How we tested this</a></p>
@@ -40,44 +60,28 @@
   <!-- 0 ─ home -->
   <section id="step0" class="step show">
     <header class="page-header">
-      <h1>Better timing for your junction</h1>
-      <p>Tell Signal Studio how many vehicles use your junction and how its lights work today. It tests other timings on a computer model and shows which one makes vehicles wait less.</p>
+      <h1>Watch an adaptive traffic light at work</h1>
+      <p>Pick a traffic scenario. You will see three ways of timing the same junction handle exactly the same vehicles, then check whether the difference is real.</p>
     </header>
-    <div class="start-grid">
-      <button class="start primary" id="choosePlan">
-        <h2>Plan the day</h2>
-        <p>Enter the traffic for each part of the day (night, morning rush, midday, evening rush) and get a recommended timing for each part.</p>
-        <span class="go">Start, about 3 minutes →</span>
-      </button>
-      <button class="start" id="chooseLive">
-        <h2>Watch a live demo</h2>
-        <p>See your current timing and a smarter timing handle the same traffic, side by side, on one busy junction.</p>
-        <span class="go">Open the demo →</span>
-      </button>
+    <div class="section tight">
+      <h2>Choose a scenario</h2>
+      <div class="scenario-grid" id="scenarios"></div>
     </div>
     <div class="section">
-      <h2>How it works</h2>
+      <h2>What you will see</h2>
       <ol class="how">
-        <li><b>Describe the junction</b><span>Seconds of green each road gets today, and vehicles per hour in each part of the day.</span></li>
-        <li><b>It tests the options</b><span>Your current timing, a re-timed version, and a smart timing that favours the road with more vehicles waiting. All see the same simulated traffic.</span></li>
-        <li><b>You get advice</b><span>Which option waited less, by how much, and the green times to set. Afterwards you can check whether it worked.</span></li>
+        <li><b>Fixed Timer</b><span>Every road gets the same green time all day, whatever the traffic does.</span></li>
+        <li><b>Density Based</b><span>Counts the vehicles waiting on each road and gives green to where they are.</span></li>
+        <li><b>Deep Q-Learning Agent</b><span>A neural network that learned its timing by practising 30-minute simulated mornings.</span></li>
       </ol>
-    </div>
-    <div class="section">
-      <h2>How well does it work?</h2>
-      <div class="tiles">
-        <div class="tile"><span class="tile-label">Re-timed periods that beat today's timing</span><span class="tile-value">32 of 32</span><span class="tile-sub">on simulated traffic the advisor had not seen</span></div>
-        <div class="tile"><span class="tile-label">Less waiting, timer change only</span><span class="tile-value">39%</span><span class="tile-sub">no vehicle sensors needed</span></div>
-        <div class="tile"><span class="tile-label">Less waiting, with vehicle sensors</span><span class="tile-value">56%</span><span class="tile-sub">smart timing where it clearly helps</span></div>
-      </div>
-      <p class="hint" style="margin-top:var(--space-3)">Simulation results against a 40 s-per-road timing, with every green at least 15 s so pedestrians can cross . A real junction may differ. <a href="#how-we-tested" data-goto="6">How we tested this and what it cannot tell you</a></p>
+      <p class="hint" style="margin-top:var(--space-3)">Everything is a computer simulation of one lane per road, with assumed traffic and no pedestrians. <a href="#how-we-tested" data-goto="6">What it can and cannot tell you</a></p>
     </div>
   </section>
 
   <section id="step1" class="step">
     <div class="intro">
-      <h1>Live demo: describe the traffic at your junction</h1>
-      <p class="lead">Set how many vehicles arrive on each road, what kind they are, and how they turn. Then say how your signal works today. You will watch your current timing and a smarter timing handle exactly the same traffic.</p>
+      <h1>Live demo: the traffic</h1>
+      <p class="lead">Pick a scenario or change the numbers. Then watch the three timings handle exactly the same traffic.</p>
     </div>
     <div class="presets" id="presets" role="group" aria-label="Starting points"></div>
     <div class="builder">
@@ -93,12 +97,8 @@
       </div>
       <aside class="side">
         <div class="card" id="layoutcard">
-          <h3>How the signal runs</h3>
-          <div class="seg" id="layout" role="group" aria-label="Signal layout">
-            <button data-v="one_road_at_a_time">One road at a time</button><button data-v="pairs">Opposite roads together</button>
-          </div>
-          <p class="hint" id="layouthint"></p>
-          <h3>Current green time (seconds)</h3>
+          <h3>Fixed timer: green time (seconds)</h3>
+          <p class="hint" id="layouthint">North and south have green together, then east and west.</p>
           <div class="greens" id="greens"></div>
           <p class="hint" id="cycle"></p>
         </div>
@@ -126,8 +126,7 @@
           <div id="advisories"></div>
           <div id="traffic-error" class="error" hidden></div>
         </div>
-        <button class="cta" id="goCompare">Watch the timings compete <span aria-hidden="true">→</span></button>
-        <button class="ghost" id="goDay">Plan the whole day instead →</button>
+        <button class="cta" id="goCompare">Watch the three timings <span aria-hidden="true">→</span></button>
       </aside>
     </div>
   </section>
@@ -135,12 +134,11 @@
   <!-- 2 ─ live comparison -->
   <section id="step2" class="step">
     <div class="intro">
-      <h1 id="comparetitle">Your current timing against the alternatives, same traffic</h1>
+      <h1 id="comparetitle">Three timings, the same traffic</h1>
       <p class="lead">Each junction below gets the same vehicles at the same times. Only how the lights are timed differs.</p>
     </div>
     <div class="toolbar">
-      <label>Trained agent <select id="agent"></select></label>
-      <div class="seg" id="speed" role="group" aria-label="Playback speed"><button data-v="slow">Slow</button><button data-v="normal" class="on">Normal</button><button data-v="fast">Fast</button></div>
+      <label>Deep Q-Learning agent <select id="agent"></select></label>
       <button class="ghost" id="rerun">Run again</button>
       <span class="status" id="runstatus"></span>
     </div>
@@ -162,8 +160,8 @@
     </div>
     <div class="card evalcfg" id="evalcfg">
       <div>
-        <h3>How carefully should it test?</h3>
-        <div class="seg" id="runs" role="group"><button data-v="10">Quick <small>rough idea</small></button><button data-v="30" class="on">Standard <small>recommended</small></button><button data-v="100">Thorough <small>slowest</small></button></div>
+        <h3>Standard test: 30 runs of each timing</h3>
+        <p class="hint">Each run uses different random traffic. A statistical test then says whether the gap is real or just luck.</p>
         <p id="evaltime"></p>
       </div>
       <button class="cta" id="startEval">Run the evaluation</button>
@@ -202,20 +200,23 @@
 
   <!-- 7 ─ people and activity (admin) -->
   <section id="step7" class="step">
-    <header class="page-header"><h1>People and activity</h1><p>Who can sign in, what each person may do, and a record of sign-ins, plans and approvals.</p></header>
-    <div class="card"><h3>People</h3>
-      <div class="table-wrap"><table id="usertable"><thead><tr><th scope="col">Name</th><th scope="col">User name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody></tbody></table></div>
+    <header class="page-header"><h1>People and roles</h1><p>Everyone who signs up is a user. Only an admin can make another admin.</p></header>
+    <div class="tiles four" id="adminstats" aria-label="Summary"></div>
+    <div class="tabs" role="tablist" aria-label="Admin sections">
+      <button role="tab" id="tab-people" aria-selected="true" aria-controls="panel-people" data-tab="people">People</button>
+      <button role="tab" id="tab-activity" aria-selected="false" aria-controls="panel-activity" data-tab="activity" tabindex="-1">Activity</button>
     </div>
-    <form class="card" id="adduser" autocomplete="off"><h3>Add a person</h3>
-      <div class="import-grid">
-        <label>Full name<input name="name" maxlength="60" required></label>
-        <label>User name<input name="username" maxlength="40" required pattern="[a-z0-9][a-z0-9._-]{2,39}" title="3 to 40 characters: lower-case letters, digits, . _ -"></label>
-        <label>Role<select name="role" id="newrole"></select></label>
-        <label>First password (they must change it)<input name="password" type="password" minlength="10" required autocomplete="new-password"></label>
+    <div id="panel-people" role="tabpanel" aria-labelledby="tab-people">
+      <div class="card">
+        <div class="card-head"><h3>People</h3>
+          <label class="searchbox"><span class="sr-only">Search people</span><input id="usersearch" type="search" placeholder="Search people" autocomplete="off"></label></div>
+        <div class="table-wrap"><table id="usertable"><thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col">Actions</th></tr></thead><tbody></tbody></table></div>
+        <p class="hint" id="usercount" role="status"></p>
       </div>
-      <div class="actions-row"><button class="cta" type="submit">Add person</button><span class="field-error" role="alert" hidden></span><span class="import-ok" role="status"></span></div>
-    </form>
-    <div class="card"><h3>Recent activity</h3><div class="table-wrap"><table id="activitytable"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">About</th></tr></thead><tbody></tbody></table></div></div>
+    </div>
+    <div id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+      <div class="card"><div class="card-head"><h3>Recent activity</h3></div><div class="table-wrap"><table id="activitytable"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">About</th></tr></thead><tbody></tbody></table></div></div>
+    </div>
   </section>
 
   <!-- 6 ─ how we tested this -->
