@@ -659,3 +659,42 @@ table th { color: var(--color-text-secondary); }
 .ctl-tag .badge { margin: 0; }
 @media (min-width: 901px) { .ctl { display: grid; grid-template-rows: 1.75rem 2.7em 3em auto auto auto auto; align-content: start; } .ctl-tag, .ctl-top, .ctl .sub { min-height: 0; margin-bottom: 0; } .ctl .sub { margin-top: 0; } .ctl h2 { min-height: 0; } }
 .hero { min-height: 2.75rem; }
+
+/* ── day mode: white ── */
+html[data-theme="day"] {
+  --color-primary-50: #f0fdf4; --color-primary-100: #dcfce7; --color-primary-200: #bbf7d0;
+  --color-neutral-50: #f8fafc; --color-neutral-100: #f1f5f9; --color-neutral-200: #e2e8f0; --color-neutral-300: #cbd5e1;
+  --color-success: #15803d; --color-success-light: #dcfce7; --color-warning: #b45309; --color-warning-light: #fef3c7;
+  --color-error: #b91c1c; --color-error-light: #fee2e2; --color-info: #1d4ed8; --color-info-light: #dbeafe;
+  --color-bg: #ffffff; --color-surface: #ffffff; --color-surface-sunken: #f1f5f9; --color-inverse: #0f172a; --accent-text: #15803d;
+  --color-border: #e2e8f0; --color-border-strong: #cbd5e1;
+  --color-text: #0f172a; --color-text-secondary: #475569; --color-text-muted: #64748b;
+  --color-focus: #15803d; color-scheme: light;
+}
+html[data-theme="day"] .sidebar { background: #ffffff; }
+html[data-theme="day"] .card { box-shadow: var(--shadow-sm); }
+html[data-theme="day"] .card.headline { background: linear-gradient(135deg, #f0fdf4, #ffffff); }
+html[data-theme="day"] .verdict { background: #f0fdf4; border-color: #bbf7d0; }
+html[data-theme="day"] .gauge .z1 { background: #bbf7d0; } html[data-theme="day"] .gauge .z2 { background: #fde68a; } html[data-theme="day"] .gauge .z3 { background: #fecaca; }
+html[data-theme="day"] .timeline button.on b { color: #fff; background: rgba(255, 255, 255, 0.28); }
+html[data-theme="day"] .eyebrow { background: #dcfce7; color: #166534; }
+html[data-theme="day"] .skip { color: #fff; background: #0f172a; }
+html[data-theme="day"] .hero-stage canvas { box-shadow: 0 20px 50px -20px rgba(15, 23, 42, 0.35); }
+html[data-theme="day"] .auth-main { background: #ffffff; }
+/* the stage with the three junctions stays dark in both modes */
+.ctl .own { background: #243653; color: #cbd5e1; }
+.ctl .own.dqn { background: #2a78d6; color: #fff; }
+.ctl .sub, .ctl .hero span, .ctl .metrics span { color: #94a3b8; }
+.ctl .hero b { color: #ffffff; }
+.ctl .hero b.good { color: #4ade80; } .ctl .hero b.bad { color: #f87171; } .ctl .hero b.base { color: #cbd5e1; }
+svg { color: var(--color-text); }
+.ctl svg { color: #cbd5e1; }
+
+/* ── the day / night switch ── */
+.theme-toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: var(--text-sm); font-weight: var(--font-semibold); cursor: pointer; width: fit-content; }
+.theme-toggle:hover { background: var(--color-neutral-100); color: var(--color-text); }
+.theme-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.theme-toggle .i-sun { display: inline; } .theme-toggle .i-moon { display: none; }
+html[data-theme="day"] .theme-toggle .i-sun { display: none; } html[data-theme="day"] .theme-toggle .i-moon { display: inline; }
+.theme-toggle.floating { position: absolute; top: var(--space-5); right: var(--space-5); }
+.auth-main { position: relative; }
