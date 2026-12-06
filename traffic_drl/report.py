@@ -227,6 +227,29 @@ def _meta_line(advice: dict) -> str:
     return "".join(f"<span>{_e(k)}: <b>{_e(v)}</b></span>" for k, v in bits if v)
 
 
+def _tuning_section(advice: dict) -> str:
+    """For the engineer: the smart timing's settings in each part of the day, and whether tuning them clearly helped."""
+    if not advice.get("tune_rule"):
+        return ""
+    items = []
+    for p in advice["periods"]:
+        s, rt = p.get("rule_settings"), p.get("rule_tuning") or {}
+        if not s:
+            continue
+        sets = f"shortest green {s['min']:g} s, longest green {s['max']:g} s, switch when another road has more than {s['ratio']:g} times the vehicles, road counts as empty at {s['gap']:g} or fewer"
+        c = rt.get("confirm")
+        if p.get("rule_tuned") and c:
+            why = f"tuned for this traffic: {abs(100 * (c['tuned_mean'] - c['default_mean']) / max(c['default_mean'], 1e-9)):.0f}% less waiting than the standard settings on separate check runs"
+        elif c:
+            why = "the standard settings were kept: the tuned ones did not clearly beat them on separate check runs"
+        else:
+            why = "the standard settings were kept: no other setting helped on the trial runs"
+        items.append(f"<li><b>{_e(p['label'])}:</b> {_e(sets)}. <span class='muted'>{_e(why)}.</span></li>")
+    return ("<h2>Smart timing settings used</h2><p class='muted'>The settings were searched on trial runs and kept only if they beat the standard "
+            "settings on a separate set of runs. The result in the table above was then measured on new runs that neither step saw.</p>"
+            f"<ul>{''.join(items)}</ul>")
+
+
 def render_day_report(advice: dict) -> str:
     """One page for a whole day: what to set in each part of the day, what it should save, and how to check it worked."""
     from traffic_drl import layouts
@@ -305,7 +328,7 @@ the mean with a 95% confidence interval. The density rule keeps the order of gre
 and at most {rule['max']:g} s, and ends a green early when its road has emptied (at most {rule['gap']} vehicle) or another road holds more than {rule['ratio']} times its
 vehicles. The minimum, maximum and gap settings match a standard vehicle-actuated controller; the "{rule['ratio']} times" test is custom logic an engineer would have to
 adapt to the controller in use.</p>
-<h2>Review</h2>
+{_tuning_section(advice)}<h2>Review</h2>
 <div class="sign"><div>Reviewed by (engineer)</div><div>Approved by</div><div>Date</div></div>
 </main></body></html>"""
 

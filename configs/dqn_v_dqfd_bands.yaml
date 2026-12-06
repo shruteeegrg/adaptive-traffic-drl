@@ -1,0 +1,9 @@
+# The best recipe so far (dqn_v_dqfd) with one change to what the agent sees: where the vehicles are along each road
+# (occupancy of 7 distance bands from the stop line), as in Vidali's DQN traffic-light project, instead of only how many
+# are halted or on the road. Whether it helps is measured, not assumed: results/ has the comparison.
+#   traffic-drl train-job ... --config configs/dqn_v_dqfd_bands.yaml   (or sweep, as for the other configs)
+extends: dqn_v_dqfd.yaml
+name: intersection_dqn_v_dqfd_bands
+
+state:
+  features: [queue, vehicles, bands, waiting_time, phase, phase_elapsed]
