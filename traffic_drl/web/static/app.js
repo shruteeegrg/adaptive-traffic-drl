@@ -107,7 +107,7 @@ const num = (v, d = 1) => Number(v).toFixed(d);
 function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
   const demo = n >= 1 && n <= 4;
-  $$("#steps .nav-item").forEach((b) => {
+  $$(".sidebar .nav-item").forEach((b) => {
     const k = +b.dataset.nav, on = (k === 0 && n === 0) || (k === 7 && n === 7) || (k === 1 && demo);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
@@ -126,7 +126,7 @@ function goStep(n) {
   if (n === 7) loadAdmin().catch((x) => toast(x.message));
 }
 function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#substeps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
-$("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goStep(+b.dataset.nav); });
+$$(".sidebar .nav").forEach((n) => n.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goStep(+b.dataset.nav); }));
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); goStep(+g.dataset.goto); } });
 $("#substeps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) goStep(+b.dataset.step); });
 
@@ -933,10 +933,8 @@ async function loadMe() {
   if (user) { $("#whoName").textContent = user.name; $("#whoRole").textContent = user.role; }
   if ($("#approvalbox")) renderApproval(state.approval);
   if (enabled && !user) showGate("login"); else if (user && user.must_change) { $("#gateForm").dataset.mode = ""; showGate("password"); }
-  else if (admin) goStep(7);                                    // the admin's only pages are people and roles
 }
 $("#signOut").addEventListener("click", async () => { try { await api("/api/auth/logout", { method: "POST" }); } catch (_) {} location.hash = ""; location.reload(); });
-$("#pwBtn").addEventListener("click", () => showGate("password"));
 $("#turnOn").addEventListener("click", () => showGate("setup"));
 
 /* ───────────── admin: people and roles ───────────── */
