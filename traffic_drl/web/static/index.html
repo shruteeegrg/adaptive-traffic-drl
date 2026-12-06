@@ -17,14 +17,14 @@
     </div>
     <div class="auth-pitch">
       <h2>See how an adaptive traffic light thinks.</h2>
-      <p>Watch three ways of timing the same busy four-way junction side by side, then check whether the difference is real.</p>
+      <p>Three timings. One busy junction. Same traffic.</p>
       <ul class="auth-points">
-        <li><b>Fixed timer</b><span>Green times that never change.</span></li>
-        <li><b>Density based</b><span>Counts the vehicles waiting and moves green to where they are.</span></li>
-        <li><b>Deep Q-Learning agent</b><span>A neural network that learned to time the lights by practising in a simulator.</span></li>
+        <li><b>Fixed timer</b><span>Same greens all day.</span></li>
+        <li><b>Density based</b><span>Green goes where vehicles wait.</span></li>
+        <li><b>Deep Q-Learning agent</b><span>Learned by practising in a simulator.</span></li>
       </ul>
     </div>
-    <p class="auth-foot">Simulation only, on assumed traffic. Not yet checked against counts taken at a real junction.</p>
+    <p class="auth-foot">Simulation only · assumed traffic · not yet checked against real counts.</p>
   </section>
   <section class="auth-main" aria-labelledby="gateTitle">
     <form class="auth-card" id="gateForm" novalidate></form>
@@ -40,13 +40,6 @@
     <button class="nav-item" data-nav="0" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
     <button class="nav-item" data-nav="1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Live demo</button>
   </nav>
-  <div class="subnav" id="substeps" hidden aria-label="Live demo steps">
-    <button data-step="1" class="on"><b>1</b> Traffic</button>
-    <button data-step="2" disabled><b>2</b> Watch it run</button>
-    <button data-step="3" disabled><b>3</b> Is it really better?</button>
-    <button data-step="4" disabled><b>4</b> Train an agent <small>(optional)</small></button>
-    <p class="hint" id="subnavhint">Each step unlocks when the one before it is done.</p>
-  </div>
   <div class="sidebar-foot">
     <nav class="nav" aria-label="Admin">
       <button class="nav-item" data-nav="7" id="peopleNav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/></svg>People and roles</button>
@@ -60,32 +53,29 @@
 </aside>
 
 <main id="main" tabindex="-1">
+  <nav class="timeline" id="substeps" hidden aria-label="Live demo steps">
+    <button data-step="1" class="on"><b>1</b> Traffic</button>
+    <button data-step="2" disabled><b>2</b> Watch</button>
+    <button data-step="3" disabled><b>3</b> Is it real?</button>
+    <button data-step="4" disabled><b>4</b> Train</button>
+  </nav>
   <!-- 0 ─ home -->
   <section id="step0" class="step show">
     <header class="page-header">
-      <h1>Watch an adaptive traffic light at work</h1>
-      <p>Pick a traffic scenario. You will see three ways of timing the same junction handle exactly the same vehicles, then check whether the difference is real.</p>
+      <h1>Watch traffic lights learn</h1>
+      <p>Pick a scenario. Three timings handle the same traffic.</p>
     </header>
-    <div class="section tight">
-      <h2>Choose a scenario</h2>
-      <div class="scenario-grid" id="scenarios"></div>
-    </div>
-    <div class="section">
-      <h2>What you will see</h2>
-      <ol class="how">
-        <li><b>Fixed Timer</b><span>Every road gets the same green time all day, whatever the traffic does.</span></li>
-        <li><b>Density Based</b><span>Counts the vehicles waiting on each road and gives green to where they are.</span></li>
-        <li><b>Deep Q-Learning Agent</b><span>A neural network that learned its timing by practising 30-minute simulated mornings.</span></li>
-      </ol>
-      <p class="hint" style="margin-top:var(--space-3)">Everything is a computer simulation of one lane per road, with assumed traffic and no pedestrians. <a href="#how-we-tested" data-goto="6">What it can and cannot tell you</a></p>
-    </div>
+    <div class="scenario-grid" id="scenarios"></div>
+    <ul class="legend-row" aria-label="The three timings">
+      <li><i style="background:#8a8985"></i><b>Fixed Timer</b><span>Same greens all day</span></li>
+      <li><i style="background:#eb6834"></i><b>Density Based</b><span>Green goes where vehicles wait</span></li>
+      <li><i style="background:#2a78d6"></i><b>Deep Q-Learning Agent</b><span>Learned by practising</span></li>
+    </ul>
+    <p class="foot-note">Simulation only · assumed traffic · one lane per road · no pedestrians. <a href="#how-we-tested" data-goto="6">Details</a></p>
   </section>
 
   <section id="step1" class="step">
-    <div class="intro">
-      <h1>Live demo: the traffic</h1>
-      <p class="lead">Pick a scenario or change the numbers. Then watch the three timings handle exactly the same traffic.</p>
-    </div>
+    <div class="intro"><h1>Traffic</h1></div>
     <div class="presets" id="presets" role="group" aria-label="Starting points"></div>
     <div class="builder">
       <div class="card stage">
@@ -96,12 +86,10 @@
           <div class="arm east"><label for="r-east">East</label><div class="num"><button data-d="-50" aria-label="Fewer east">−</button><input id="r-east" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More east">+</button></div><small>vehicles / hour</small></div>
           <div class="arm west"><label for="r-west">West</label><div class="num"><button data-d="-50" aria-label="Fewer west">−</button><input id="r-west" type="number" min="0" max="1500" step="50"><button data-d="50" aria-label="More west">+</button></div><small>vehicles / hour</small></div>
         </div>
-        <p class="note">Illustration only: vehicle dots show the mix and the relative volume, not the signals.</p>
       </div>
       <aside class="side">
         <div class="card" id="layoutcard">
           <h3>Fixed timer: green time (seconds)</h3>
-          <p class="hint" id="layouthint">North and south have green together, then east and west.</p>
           <div class="greens" id="greens"></div>
           <p class="hint" id="cycle"></p>
         </div>
@@ -109,7 +97,6 @@
           <h3>Vehicle mix</h3>
           <div class="stack" id="mixbar" aria-hidden="true"></div>
           <div id="mixes"></div>
-          <p class="hint">Shares are rescaled to 100%.</p>
         </div>
         <div class="card">
           <h3>Turning</h3>
@@ -125,7 +112,7 @@
           <h3>Junction load</h3>
           <div class="gauge" aria-hidden="true"><i class="z1"></i><i class="z2"></i><i class="z3"></i><span id="marker"></span></div>
           <div class="gauge-read"><b id="loadv">–</b><span id="loadw"></span></div>
-          <p class="hint">1.0 is the most one lane per road can discharge.</p>
+          <p class="hint">1.0 = a full lane</p>
           <div id="advisories"></div>
           <div id="traffic-error" class="error" hidden></div>
         </div>
@@ -136,17 +123,14 @@
 
   <!-- 2 ─ live comparison -->
   <section id="step2" class="step">
-    <div class="intro">
-      <h1 id="comparetitle">Three timings, the same traffic</h1>
-      <p class="lead">Each junction below gets the same vehicles at the same times. Only how the lights are timed differs.</p>
-    </div>
+    <div class="intro"><h1 id="comparetitle">Three timings, the same traffic</h1></div>
     <div class="toolbar">
       <label>Deep Q-Learning agent <select id="agent"></select></label>
       <button class="ghost" id="rerun">Run again</button>
       <span class="status" id="runstatus"></span>
     </div>
     <p class="agentnote" id="agentnote"></p>
-    <div class="trio" id="trio"></div>
+    <div class="darkstage"><div class="trio" id="trio"></div></div>
     <div class="card chartcard">
       <div class="charthead"><h3>Vehicles waiting over time</h3><div class="legend" id="legend"></div></div>
       <svg id="wait" viewBox="0 0 900 262" role="img" aria-label="Vehicles waiting over simulated time, per controller"></svg>
@@ -159,12 +143,11 @@
   <section id="step3" class="step">
     <div class="intro">
       <h1>Is the difference real?</h1>
-      <p class="lead">What you just watched is one run, and one run can be lucky. This repeats the comparison many times on new random traffic, then checks whether the difference is big enough to trust.</p>
+      <p class="lead">One run can be lucky. This repeats it 30 times on fresh traffic.</p>
     </div>
     <div class="card evalcfg" id="evalcfg">
       <div>
-        <h3>Standard test: 30 runs of each timing</h3>
-        <p class="hint">Each run uses different random traffic. A statistical test then says whether the gap is real or just luck.</p>
+        <h3>Standard test · 30 runs each</h3>
         <p id="evaltime"></p>
       </div>
       <button class="cta" id="startEval">Run the evaluation</button>
@@ -181,14 +164,13 @@
   <!-- 4 ─ train -->
   <section id="step4" class="step">
     <div class="intro">
-      <h1>Train an agent on your traffic</h1>
-      <p class="lead">The shipped agent was not trained on your traffic. This trains one that is, using the same recipe: it first learns from the density rule's demonstrations, then improves by trial and error.</p>
+      <h1>Train an agent on this traffic</h1>
+      <p class="lead">It copies the density rule first, then improves by trial and error.</p>
     </div>
     <div class="card traincfg" id="traincfg">
       <div class="row"><label for="tr-ep">Training episodes per seed</label><input id="tr-ep" type="range" min="20" max="150" step="10" value="120"><output id="o-tr-ep"></output></div>
       <div class="row"><label for="tr-seeds">Seeds to train</label><input id="tr-seeds" type="range" min="1" max="4" value="3"><output id="o-tr-seeds"></output></div>
       <p class="hint" id="tr-est"></p>
-      <p class="hint">Training is seed-dependent, so several seeds are trained and the best one on separate check runs is kept. You can leave this page open and keep using the other steps.</p>
       <button class="cta" id="startTrain">Start training</button>
     </div>
     <div class="card" id="trainprogress" hidden>

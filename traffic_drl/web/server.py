@@ -372,7 +372,7 @@ def create_app() -> FastAPI:
         out = []
         if (core.ROOT / core.GENERALIST).exists():
             out.append({"id": "generalist", "label": "All-round agent",
-                        "note": "Trained on 30 different traffic patterns (mixed vehicles, turning, quiet to near capacity). It has not seen this exact traffic.",
+                        "note": "Trained on 30 traffic patterns, not on this exact one.",
                         "path": core.GENERALIST})
         jobs = tj.workspace() / "jobs"
         if jobs.exists():
