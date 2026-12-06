@@ -117,9 +117,27 @@ function heroPhase(clock) {
 }
 function startHero() {
   const cv = $("#heroJ"); if (!cv || HERO.raf) return;
-  const g = cv.getContext("2d"), S = 560, cx = S / 2, cy = S / 2, rw = 56, lane = 14, stop = rw + 16;
+  const g = cv.getContext("2d"), S = 560, cx = S / 2, cy = S / 2, rw = 56, lane = 14, stop = rw + 16, SPEED = 70;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const color = { green: "#22c55e", amber: "#f59e0b", red: "#ef4444" };
+  const unit = (a) => DIRS[a], perp = (u) => [u[1], -u[0]];
+  /* a turning vehicle follows a curve from its stop-line lane to the matching lane of the road it turns into */
+  const curve = (v) => {
+    const u = unit(v.a), p = perp(u), hx = -u[0], hy = -u[1], u2 = v.route === "left" ? [hy, -hx] : [-hy, hx], p2 = perp(u2);
+    const E = [cx + u[0] * rw + p[0] * lane, cy + u[1] * rw + p[1] * lane], X = [cx + u2[0] * rw - p2[0] * lane, cy + u2[1] * rw - p2[1] * lane];
+    const tt = -(p2[0] * u[0] + p2[1] * u[1]) * lane, C = [cx + p[0] * lane + u[0] * tt, cy + p[1] * lane + u[1] * tt];
+    return { E, C, X, u2, p2, len: Math.hypot(C[0] - E[0], C[1] - E[1]) + Math.hypot(X[0] - C[0], X[1] - C[1]) };
+  };
+  const place = (v) => {
+    if (v.phase === "in") { const u = unit(v.a), p = perp(u); return [cx + u[0] * v.d + p[0] * lane, cy + u[1] * v.d + p[1] * lane, Math.atan2(-u[1], -u[0])]; }
+    const k = v.k || (v.k = curve(v));
+    if (v.phase === "arc") {
+      const s = v.s, m = 1 - s, x = m * m * k.E[0] + 2 * m * s * k.C[0] + s * s * k.X[0], y = m * m * k.E[1] + 2 * m * s * k.C[1] + s * s * k.X[1];
+      const dx = 2 * m * (k.C[0] - k.E[0]) + 2 * s * (k.X[0] - k.C[0]), dy = 2 * m * (k.C[1] - k.E[1]) + 2 * s * (k.X[1] - k.C[1]);
+      return [x, y, Math.atan2(dy, dx)];
+    }
+    return [cx + k.u2[0] * (rw + v.e) - k.p2[0] * lane, cy + k.u2[1] * (rw + v.e) - k.p2[1] * lane, Math.atan2(k.u2[1], k.u2[0])];
+  };
   const draw = () => {
     const ph = heroPhase(HERO.clock);
     g.clearRect(0, 0, S, S); g.fillStyle = "#0f1a2a"; g.beginPath(); g.roundRect(0, 0, S, S, 24); g.fill();
@@ -129,13 +147,13 @@ function startHero() {
     g.setLineDash([]); g.strokeStyle = "#cbd5e1"; g.lineWidth = 3;
     [[cx - rw, cy - rw, cx, cy - rw], [cx, cy + rw, cx + rw, cy + rw], [cx - rw, cy, cx - rw, cy + rw], [cx + rw, cy - rw, cx + rw, cy]].forEach(([a, b, c2, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); });
     HERO.cars.forEach((v) => {
-      const [ux, uy] = DIRS[v.a], px = uy, py = -ux;
-      g.save(); g.translate(cx + ux * v.d + px * lane, cy + uy * v.d + py * lane); g.rotate(Math.atan2(-uy, -ux)); g.fillStyle = v.t.color;
+      const [x, y, ang] = place(v);
+      g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = v.t.color;
       g.beginPath(); g.roundRect(-v.t.len / 2 * 1.3, -v.t.wid / 2 * 1.3, v.t.len * 1.3, v.t.wid * 1.3, 3); g.fill(); g.restore();
     });
     ["north", "south", "east", "west"].forEach((a) => {
       const [ux, uy] = DIRS[a], px = uy, py = -ux, st = (a === "north" || a === "south") ? ph.ns : ph.ew, d = rw + 10;
-      const x = cx + ux * d + px * (rw - 8) * 1, y = cy + uy * d + py * (rw - 8) * 1;
+      const x = cx + ux * d + px * (rw - 8), y = cy + uy * d + py * (rw - 8);
       g.fillStyle = "#0b1220"; g.beginPath(); g.roundRect(x - 9, y - 9, 18, 18, 5); g.fill();
       g.fillStyle = color[st]; g.shadowColor = color[st]; g.shadowBlur = 14; g.beginPath(); g.arc(x, y, 5.5, 0, 6.3); g.fill(); g.shadowBlur = 0;
     });
@@ -145,20 +163,26 @@ function startHero() {
     ["north", "south", "east", "west"].forEach((a) => {
       HERO.spawn[a] -= dt;
       if (HERO.spawn[a] <= 0) {
-        const last = HERO.cars.filter((v) => v.a === a).reduce((m, v) => Math.max(m, v.d), -1e9);
-        if (last < S / 2 - 40) { HERO.cars.push({ a, d: S / 2 + 20, t: TYPES[Math.random() < 0.62 ? 0 : Math.random() < 0.6 ? 1 : Math.random() < 0.5 ? 2 : 3] }); HERO.spawn[a] = 0.9 + Math.random() * 1.8; } else HERO.spawn[a] = 0.4;
+        const last = HERO.cars.filter((v) => v.a === a && v.phase === "in").reduce((m, v) => Math.max(m, v.d), -1e9);
+        if (last < S / 2 - 40) {
+          const r = Math.random(), route = r < 0.8 ? "straight" : r < 0.9 ? "left" : "right";
+          HERO.cars.push({ a, d: S / 2 + 20, phase: "in", route, t: TYPES[Math.random() < 0.62 ? 0 : Math.random() < 0.6 ? 1 : Math.random() < 0.5 ? 2 : 3] });
+          HERO.spawn[a] = 0.9 + Math.random() * 1.8;
+        } else HERO.spawn[a] = 0.4;
       }
     });
-    HERO.cars.sort((p, q) => p.d - q.d);
-    HERO.cars.forEach((v, i) => {
-      const green = (v.a === "north" || v.a === "south" ? ph.ns : ph.ew) === "green", ahead = HERO.cars.filter((w) => w.a === v.a && w.d < v.d).reduce((m, w) => Math.max(m, w.d), -1e9);
-      let sp = 70; const gap = 34;
-      if (ahead > -1e8 && v.d - ahead < gap + 4) sp = 0;
-      if (!green && v.d > stop && v.d - 70 * dt <= stop) sp = 0;
-      if (v.d - sp * dt < ahead + gap && ahead > -1e8) sp = 0;
+    HERO.cars.forEach((v) => {
+      if (v.phase === "arc") { v.k = v.k || curve(v); v.s += SPEED * dt / v.k.len; if (v.s >= 1) { v.phase = "out"; v.e = 0; } return; }
+      if (v.phase === "out") { v.e += SPEED * dt; return; }
+      const green = (v.a === "north" || v.a === "south" ? ph.ns : ph.ew) === "green";
+      const ahead = HERO.cars.filter((w) => w.a === v.a && w.phase === "in" && w.d < v.d).reduce((m, w) => Math.max(m, w.d), -1e9), gap = 34;
+      let sp = SPEED;
+      if (ahead > -1e8 && v.d - SPEED * dt < ahead + gap) sp = 0;
+      if (!green && v.d > stop && v.d - SPEED * dt <= stop) sp = 0;
       v.d -= sp * dt;
+      if (v.route !== "straight" && v.d <= rw) { v.phase = "arc"; v.s = 0; v.k = curve(v); }
     });
-    HERO.cars = HERO.cars.filter((v) => v.d > -S / 2 - 40);
+    HERO.cars = HERO.cars.filter((v) => (v.phase === "in" ? v.d > -S / 2 - 40 : v.phase === "out" ? v.e < S / 2 - rw + 40 : true));
   };
   for (let i = 0; i < 400; i++) step(0.05);
   draw();
@@ -168,6 +192,14 @@ function startHero() {
   HERO.raf = requestAnimationFrame(loop);
 }
 function stopHero() { cancelAnimationFrame(HERO.raf); HERO.raf = 0; }
+/* day / night: a data-theme attribute on <html>, remembered in this browser */
+function applyTheme(day) {
+  document.documentElement.dataset.theme = day ? "day" : "";
+  try { localStorage.setItem("ss-theme", day ? "day" : "night"); } catch (_) {}
+  $$(".theme-toggle").forEach((b) => { b.setAttribute("aria-label", day ? "Switch to night mode" : "Switch to day mode"); $(".tt-label", b).textContent = day ? "Night mode" : "Day mode"; });
+}
+$$(".theme-toggle").forEach((b) => b.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme !== "day")));
+applyTheme(document.documentElement.dataset.theme === "day");
 function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
   const demo = n >= 1 && n <= 4;
@@ -395,9 +427,9 @@ function drawWaitChart(series, total) {
   const maxY = Math.max(10, ...activeControllers().flatMap((c) => series[c.key].map((p) => p.w))) * 1.1, maxX = (total || 1800) / 60;
   const x = (m) => L + (W - L - R) * m / maxX, y = (v) => H - B - (H - T - B) * v / maxY;
   let o = "";
-  for (let i = 0; i <= 4; i++) { const v = maxY * i / 4; o += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#21334f"/><text x="${L - 8}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="#8c9bb2">${Math.round(v)}</text>`; }
-  for (let m = 0; m <= maxX; m += maxX > 20 ? 5 : 2.5) o += `<text x="${x(m)}" y="${H - 28}" font-size="12" text-anchor="middle" fill="#8c9bb2">${m}</text>`;
-  o += `<text x="${(L + W - R) / 2}" y="${H - 6}" font-size="12" text-anchor="middle" fill="#8c9bb2">simulated minutes</text>`;
+  for (let i = 0; i <= 4; i++) { const v = maxY * i / 4; o += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".14"/><text x="${L - 8}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="currentColor" fill-opacity=".62">${Math.round(v)}</text>`; }
+  for (let m = 0; m <= maxX; m += maxX > 20 ? 5 : 2.5) o += `<text x="${x(m)}" y="${H - 28}" font-size="12" text-anchor="middle" fill="currentColor" fill-opacity=".62">${m}</text>`;
+  o += `<text x="${(L + W - R) / 2}" y="${H - 6}" font-size="12" text-anchor="middle" fill="currentColor" fill-opacity=".62">simulated minutes</text>`;
   activeControllers().forEach((c) => { const pts = series[c.key]; if (pts.length) o += `<polyline fill="none" stroke="${c.color}" stroke-width="${c.key === "dqn" ? 3.6 : 2}" stroke-linejoin="round" points="${pts.map((p) => x(p.t / 60).toFixed(1) + "," + y(p.w).toFixed(1)).join(" ")}"/>`; });
   $("#wait").innerHTML = o;
 }
@@ -488,12 +520,12 @@ function barChart(evidence, recommended) {
   let o = `<svg viewBox="0 0 ${left + width + 60} ${H}" width="100%" role="img" aria-label="Mean vehicles waiting with 95% confidence interval">`;
   evidence.forEach((e, i) => {
     const y = 6 + i * row, ci = e.ci95 || 0, bold = e.controller === recommended ? ' font-weight="700"' : "";
-    o += `<text x="${left - 10}" y="${y + 18}" text-anchor="end" font-size="14"${bold} fill="#e8edf5">${label(e.controller)}</text>`;
+    o += `<text x="${left - 10}" y="${y + 18}" text-anchor="end" font-size="14"${bold} fill="currentColor">${label(e.controller)}</text>`;
     o += `<rect x="${left}" y="${y}" width="${x(e.mean_waiting) - left}" height="26" rx="4" fill="${color(e.controller)}"/>`;
-    o += `<line x1="${x(Math.max(e.mean_waiting - ci, 0))}" x2="${x(e.mean_waiting + ci)}" y1="${y + 13}" y2="${y + 13}" stroke="#e8edf5" stroke-width="2"/>`;
-    o += `<text x="${x(e.mean_waiting + ci) + 8}" y="${y + 18}" font-size="14" fill="#e8edf5">${num(e.mean_waiting)}</text>`;
+    o += `<line x1="${x(Math.max(e.mean_waiting - ci, 0))}" x2="${x(e.mean_waiting + ci)}" y1="${y + 13}" y2="${y + 13}" stroke="currentColor" stroke-width="2"/>`;
+    o += `<text x="${x(e.mean_waiting + ci) + 8}" y="${y + 18}" font-size="14" fill="currentColor">${num(e.mean_waiting)}</text>`;
   });
-  return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="#8c9bb2">average vehicles waiting (lower is better; the line shows the likely range)</text></svg>`;
+  return o + `<text x="${left}" y="${H - 6}" font-size="12" fill="currentColor" fill-opacity=".62">average vehicles waiting (lower is better; the line shows the likely range)</text></svg>`;
 }
 function pTxt(p) { return p === null || p === "" || p === undefined ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
 function baselineLine(b, evidence) {
