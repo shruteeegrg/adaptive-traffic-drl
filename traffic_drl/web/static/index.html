@@ -33,7 +33,7 @@
 <div class="app">
 <aside class="sidebar">
   <div class="brand">
-    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4" fill="#0f172a"/><circle cx="12" cy="7" r="2.2" fill="#dc2626"/><circle cx="12" cy="12" r="2.2" fill="#eab308"/><circle cx="12" cy="17" r="2.2" fill="#16a34a"/></svg>
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4" fill="#e8edf5"/><circle cx="12" cy="7" r="2.2" fill="#dc2626"/><circle cx="12" cy="12" r="2.2" fill="#eab308"/><circle cx="12" cy="17" r="2.2" fill="#16a34a"/></svg>
     <span>Signal Studio</span>
   </div>
   <nav class="nav" id="steps" aria-label="Main">
@@ -93,29 +93,28 @@
           <div class="greens" id="greens"></div>
           <p class="hint" id="cycle"></p>
         </div>
-        <div class="card">
-          <h3>Vehicle mix</h3>
-          <div class="stack" id="mixbar" aria-hidden="true"></div>
-          <div id="mixes"></div>
-        </div>
-        <div class="card">
-          <h3>Turning</h3>
-          <div class="row"><label for="t-left">Turn left</label><input id="t-left" type="range" min="0" max="40" value="10"><output id="o-t-left"></output></div>
-          <div class="row"><label for="t-right">Turn right</label><input id="t-right" type="range" min="0" max="40" value="10"><output id="o-t-right"></output></div>
-        </div>
-        <div class="card">
-          <h3>Run</h3>
-          <div class="row"><label for="minutes">Length</label><input id="minutes" type="range" min="5" max="30" step="5" value="30"><output id="o-minutes"></output></div>
-          <label class="check"><input id="swap" type="checkbox"> Swap busy and quiet roads halfway <span class="hint">(a tidal pattern)</span></label>
-        </div>
         <div class="card load">
           <h3>Junction load</h3>
           <div class="gauge" aria-hidden="true"><i class="z1"></i><i class="z2"></i><i class="z3"></i><span id="marker"></span></div>
           <div class="gauge-read"><b id="loadv">–</b><span id="loadw"></span></div>
-          <p class="hint">1.0 = a full lane</p>
+          <p class="hint">How full the junction is. 1.0 means every lane is at its limit.</p>
           <div id="advisories"></div>
           <div id="traffic-error" class="error" hidden></div>
         </div>
+        <details class="card more">
+          <summary>More settings</summary>
+          <h4>Vehicle mix</h4>
+          <div class="stack" id="mixbar" aria-hidden="true"></div>
+          <div id="mixes"></div>
+          <h4>Turning</h4>
+          <p class="hint">The share of vehicles that turn instead of going straight.</p>
+          <div class="row"><label for="t-left">Turn left</label><input id="t-left" type="range" min="0" max="40" value="10"><output id="o-t-left"></output></div>
+          <div class="row"><label for="t-right">Turn right</label><input id="t-right" type="range" min="0" max="40" value="10"><output id="o-t-right"></output></div>
+          <h4>Run</h4>
+          <p class="hint">How long the simulated traffic lasts. Swapping flips which roads are busy halfway.</p>
+          <div class="row"><label for="minutes">Length</label><input id="minutes" type="range" min="5" max="30" step="5" value="30"><output id="o-minutes"></output></div>
+          <label class="check"><input id="swap" type="checkbox"> Swap busy and quiet roads halfway</label>
+        </details>
         <button class="cta" id="goCompare">Watch the three timings <span aria-hidden="true">→</span></button>
       </aside>
     </div>
