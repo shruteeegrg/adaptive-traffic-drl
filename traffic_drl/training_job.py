@@ -136,7 +136,7 @@ def run_job(scenario_yaml: str, out_dir: str, config_path: str = DEFAULT_CONFIG,
             cfg = copy.deepcopy(config)
             cfg.setdefault("dqn", {})["seed"] = int(seed)
             agent = DQNAgent.from_config(cfg, state_dim=env.state_size, n_actions=env.n_actions)
-            status.update(seed_index=si, stage="learning from the density rule's demonstrations", episode=0, rewards=[],
+            status.update(seed_index=si, stage="first learning from the smart timing", episode=0, rewards=[],
                           message=f"seed {seed} ({si + 1} of {len(seeds)})")
             if cancelled():
                 break
@@ -158,7 +158,7 @@ def run_job(scenario_yaml: str, out_dir: str, config_path: str = DEFAULT_CONFIG,
                         best_path=best, history=history, on_episode=on_episode)
             if cancelled():
                 break
-            status.update(stage="scoring this seed on selection seeds")
+            status.update(stage="scoring this attempt on check runs")
             if history.get("best_episode") is not None and os.path.exists(best):
                 agent.load(best)
             else:
@@ -176,8 +176,8 @@ def run_job(scenario_yaml: str, out_dir: str, config_path: str = DEFAULT_CONFIG,
         result = {"scenario": str(out / "scenario.yaml"), "config": config_path, "episodes": episodes,
                   "seeds": rows, "chosen_seed": chosen["seed"], "model": str(out / "model.npz"),
                   "selection_waiting": chosen["mean_total_waiting"], "reference_waiting": reference,
-                  "note": "Scores are on selection seeds (20000+), used to choose the seed. They are not a test result: "
-                          "evaluate on fresh seeds (traffic-drl advise) before relying on this agent."}
+                  "note": "These scores come from check runs that were also used to pick the best attempt, so they are not a fair test. "
+                          "Use the button below to compare this agent with the other timings on new random traffic before relying on it."}
         (out / "result.json").write_text(json.dumps(result, indent=2))
         status.update(state="done", stage="", message="Training finished.")
         return result

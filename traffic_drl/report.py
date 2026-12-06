@@ -28,8 +28,27 @@ ul{margin:6px 0 6px 20px;padding:0}li{margin:3px 0}
 .note{background:#fff7e6;border:1px solid #f0d9a6;border-radius:6px;padding:8px 12px;margin:8px 0;font-size:15px}
 .muted{color:var(--muted);font-size:14px}code{background:var(--panel);padding:1px 5px;border-radius:4px;font-size:14px}
 svg text{font:13px system-ui,sans-serif;fill:var(--ink)}
-@media print{main{padding:0}h2{break-after:avoid}table,svg,.rec{break-inside:avoid}}
+.scroll{overflow-x:auto;max-width:100%}
+.meta{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--muted);margin:0 0 20px}.meta b{color:var(--ink);font-weight:600}
+.sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:28px 0 0}.sign div{border-top:1px solid var(--ink);padding-top:4px;color:var(--muted);font-size:14px}
+@media (max-width:560px){main{padding:20px 14px 48px}.sign{grid-template-columns:1fr}}
+@media print{main{padding:0}h2{break-after:avoid}table,svg,.rec,.sign{break-inside:avoid}tr{break-inside:avoid}.scroll{overflow:visible}a{color:inherit;text-decoration:none}}
 """
+
+VERDICT_WORDS = {"reference": "today's timing", "better": "clearly better", "small": "too small to matter",
+                 "worse": "worse", "no clear difference": "no clear difference"}
+
+
+def traffic_level(load: float) -> str:
+    """Words for how full the junction is: load is the share of what one lane per road can discharge."""
+    word = "light" if load < 0.3 else "moderate" if load < 0.6 else "busy" if load < 0.85 else "close to capacity"
+    return f"{word} ({load * 100:.0f}% of capacity)"
+
+
+def _table(head: list, rows: list) -> str:
+    """A table in a box that scrolls sideways on a phone. A heading starting with "~" is right-aligned (numbers)."""
+    ths = "".join('<th scope="col"%s>%s</th>' % (' class="n"' if h.startswith("~") else "", _e(h.lstrip("~"))) for h in head)
+    return '<div class="scroll"><table><tr>%s</tr>%s</table></div>' % (ths, "".join(rows))
 
 
 def _e(x) -> str:
@@ -197,83 +216,102 @@ def _range(values) -> str:
     return f"{lo:g} s" if lo == hi else f"{lo:g} to {hi:g} s"
 
 
+def _meta_line(advice: dict) -> str:
+    """Who and when, from the details the client typed in (all optional) and the date the plan was made."""
+    meta = advice.get("meta") or {}
+    bits = [("Junction", meta.get("title") or advice.get("name") or "")]
+    if meta.get("prepared_by"):
+        bits.append(("Prepared by", meta["prepared_by"]))
+    if meta.get("created"):
+        bits.append(("Date", meta["created"]))
+    return "".join(f"<span>{_e(k)}: <b>{_e(v)}</b></span>" for k, v in bits if v)
+
+
 def render_day_report(advice: dict) -> str:
-    """One page for a whole day: what to run in each period, what it is expected to save, and how to apply it."""
+    """One page for a whole day: what to set in each part of the day, what it should save, and how to check it worked."""
     from traffic_drl import layouts
     from traffic_drl.advisor import limits
 
     ph = layouts.LAYOUTS[advice["layout"]]
-    ctx, s, rule = advice.get("context", {}), advice["summary"], advice["rule"]
+    s, rule = advice["summary"], advice["rule"]
     rows, evid, plans = [], [], []
     for p in advice["periods"]:
         r = p["rates"]
-        traffic = f"E {r['east']:g} · N {r['north']:g} · W {r['west']:g} · S {r['south']:g}"
+        traffic = f"East {r['east']:g}, North {r['north']:g}, West {r['west']:g}, South {r['south']:g}"
         wd, wi = p["without_detectors"], p["with_detectors"]
-        if wd["choice"] == "retimed":
-            plan = f"Re-time: {_greens(p['retimed'], ph)}"
-        else:
-            plan = "Keep the current plan"
-        det = "Density rule" if wi["choice"] == "rule" else "Same as without detectors"
+        plan = f"Set greens: {_greens(p['retimed'], ph)}" if wd["choice"] == "retimed" else "Keep today's timing"
+        sens = "Smart timing" if wi["choice"] == "rule" else "Same as the timer change"
         rows.append(f"<tr><td><b>{_e(p['label'])}</b><br><span class='muted'>{_e(p.get('hours') or '')}</span></td>"
-                    f"<td>{_e(traffic)}<br><span class='muted'>load {p['load']:.2f}</span></td><td>{_e(plan)}</td>"
-                    f"<td class='n'>{wd['change_pct']:+.0f}%</td><td>{_e(det)}</td><td class='n'>{wi['change_pct']:+.0f}%</td></tr>")
-        for label, name in (("current", "Current plan"), ("retimed", "Re-timed fixed plan"), ("rule", "Density rule")):
+                    f"<td>{_e(traffic)}<br><span class='muted'>Traffic level: {_e(traffic_level(p['load']))}</span></td><td>{_e(plan)}</td>"
+                    f"<td class='n'>{_change(wd['change_pct'])}</td><td>{_e(sens)}</td><td class='n'>{_change(wi['change_pct'])}</td></tr>")
+        for label, name in (("current", "Today's timing"), ("retimed", "Timer change"), ("rule", "Smart timing")):
             if label in p["evidence"]:
                 e = p["evidence"][label]
                 ci = e.get("ci95")
                 evid.append(f"<tr><td>{_e(p['label'])}</td><td>{name}</td>"
-                            f"<td class='n'>{e['mean']:.1f}{' ± ' + format(ci, '.1f') if ci is not None else ''}</td>"
-                            f"<td class='n'>{'—' if label == 'current' else format(e['change_pct'], '+.0f') + '%'}</td>"
-                            f"<td>{_e(e['verdict'])}</td></tr>")
+                            f"<td class='n'>{e['mean']:.1f}{' (± ' + format(ci, '.1f') + ')' if ci else ''}</td>"
+                            f"<td class='n'>{'' if label == 'current' else _change(e['change_pct'])}</td>"
+                            f"<td>{_e(VERDICT_WORDS.get(e['verdict'], e['verdict']))}</td></tr>")
         for note in p.get("advisories", []):
             plans.append(f"<div class='note'><b>{_e(p['label'])}:</b> {_e(note)}</div>")
-    short = [p["label"] for p in advice["periods"] if p["retimed"] and min(p["retimed"]["green_seconds"]) < 15]
+    floor = advice.get("min_green") or 15
+    short = [p["label"] for p in advice["periods"] if p["retimed"] and min(p["retimed"]["green_seconds"]) < floor]
     if short:
-        plans.append("<div class='note'><b>Short greens:</b> the re-timed plan for " + _e(", ".join(short)) + " has a green under 15 s. "
+        plans.append("<div class='note'><b>Short greens:</b> the new timing for " + _e(", ".join(short)) + f" has a green under {floor:g} s. "
                      "Where a road has a pedestrian crossing, each green must also be long enough to cross (about 13 s for a 7 m road); "
                      "pedestrians are not modelled here, so raise the minimum green before applying it.</div>")
-    notes = "".join(plans)
     cur = {"green_seconds": advice["periods"][0]["current"]["green_seconds"], **{k: advice["periods"][0]["current"][k] for k in ("cycle_seconds", "red_seconds")}}
-    who = "as you entered it" if advice.get("given_by_client") else "a standard 40 s timer (you did not enter your plan: this is an assumption)"
-    weights = "weighted by the hours of each period" if s["weighted_by_hours"] else "all periods weighted equally"
+    who = "as you entered it" if advice.get("given_by_client") else "a standard 40 s timer (you did not enter your timing, so this is an assumption)"
+    weights = "weighted by the hours of each part of the day" if s["weighted_by_hours"] else "all parts of the day counted equally"
     n = advice["episodes"]
+    title = (advice.get("meta") or {}).get("title") or advice["name"]
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Signal timing plan for the day: {_e(advice['name'])}</title><style>{CSS}</style></head><body><main>
+<title>Signal timing plan for the day: {_e(title)}</title><style>{CSS}</style></head><body><main>
 <h1>Signal timing plan for the day</h1>
-<p class="sub">Junction: {_e(advice['name'])} · {len(advice['periods'])} periods · {n} simulated runs per option · generated by traffic-drl</p>
-<div class="rec"><p class="head">{_e(advice['headline'])}</p><p><span class="tag">Confidence: {_e(advice['confidence'])}</span></p>
-<ul><li>Average vehicles waiting across the day ({_e(weights)}): current plan {s['current']:.1f}, re-timed fixed plans {s['without_detectors']:.1f},
-with the density rule where it is clearly better {s['with_detectors']:.1f}.</li>
-<li>The re-timed plans are fixed times, so they can be programmed as a time-of-day schedule without any detector. The density rule needs a vehicle
-detector on every approach.</li></ul></div>
-{notes}
-<h2>Recommended timing by time of day</h2>
-<table><tr><th>Period</th><th>Vehicles per hour</th><th>Without detectors</th><th class="n">Waiting</th><th>With detectors</th><th class="n">Waiting</th></tr>{''.join(rows)}</table>
-<p class="muted">"Waiting" is the change in average vehicles waiting against the current plan in that period (negative is better). A change only
-counts when it is statistically significant (p &lt; 0.05) and at least 5% and 2 vehicles waiting.</p>
-<h2>The plan we compared against</h2>
-<p>The junction's current plan, {_e(who)}: {_e(_greens(cur, ph))}; each road waits {_range(cur['red_seconds'])} on red.</p>
-<h2>The evidence, period by period</h2>
-<table><tr><th>Period</th><th>Option</th><th class="n">Vehicles waiting</th><th class="n">Change</th><th>Verdict</th></tr>{''.join(evid)}</table>
+<p class="meta">{_meta_line(advice)}<span>{len(advice['periods'])} parts of the day</span><span>{n} test runs per option</span></p>
+<div class="rec"><p class="head">{_e(advice['headline'])}</p><p><span class="tag">How sure: {_e(advice['confidence'])}</span></p>
+<ul><li>Average vehicles waiting across the day ({_e(weights)}): today's timing {s['current']:.1f}, timer change {s['without_detectors']:.1f},
+smart timing where it clearly helps {s['with_detectors']:.1f}.</li>
+<li>A timer change only needs the signal to run a different schedule at different hours, so no sensors are needed. Smart timing needs a vehicle
+sensor on every road.</li>
+<li>Every green in the timer change is at least {floor:g} s, and smart timing also holds each green at least {rule['min']:g} s, so people have time to cross.
+Crossings themselves are not modelled.</li></ul></div>
+{''.join(plans)}
+<h2>Recommended timing for each part of the day</h2>
+{_table(["Part of the day", "Vehicles per hour", "Without sensors (timer change)", "~Less waiting", "With sensors", "~Less waiting"], rows)}
+<p class="muted">"Less waiting" is the change in average vehicles waiting compared with today's timing in that part of the day (a minus sign means fewer
+vehicles waiting). A change is only counted when it is unlikely to be luck and is at least 5% and 2 vehicles.</p>
+<h2>The timing we compared against</h2>
+<p>Today's timing, {_e(who)}: {_e(_greens(cur, ph))}. Each road waits {_range(cur['red_seconds'])} on red.</p>
 <h2>What to apply</h2>
-<ul><li><b>Without detectors:</b> enter the re-timed greens above as a time-of-day schedule, starting each plan at the start of its period.
-Where the table says "keep the current plan", leave it as it is.</li>
-<li><b>With detectors:</b> the density rule keeps the phase order, skips a road nobody is waiting on, holds each green for at least {rule['min']} s and at
-most {rule['max']} s, and leaves a green early when its road has emptied (at most {rule['gap']} vehicle) or another road holds more than {rule['ratio']} times its
-vehicles. The minimum, maximum and gap settings correspond to a standard vehicle-actuated controller; the "{rule['ratio']} times" test is custom logic that
-an engineer would have to adapt to the controller in use.</li></ul>
-<h2>How to check it after rollout</h2>
-<ul><li>Count vehicles per approach and measure queue length for each period before the change and for at least two weeks after, at the same hours.</li>
-<li>Compare with the simulated figures above. A large gap is a reason to re-run this analysis with the observed counts.</li>
-<li>Keep the previous plan available so it can be restored immediately.</li></ul>
+<ul><li><b>Without sensors:</b> enter the new greens above as a schedule, starting each timing at the start of its part of the day.
+Where the table says "keep today's timing", leave it as it is.</li>
+<li><b>With sensors:</b> use smart timing in the parts of the day where the table shows it clearly helps.</li></ul>
+<h2>How to check it after you apply it</h2>
+<ul><li>Let the new timing run for at least a week. Then, at the same hours as before the change, count the vehicles stopped at a red on all four roads together, every few minutes.</li>
+<li>Take at least 5 counts (10 or more is better) for each part of the day you changed, both before and after the change.</li>
+<li>Enter the counts in the "Did it work?" tab to compare them with the figures above. A large gap is a reason to run this plan again with the counts you have now.</li>
+<li>Keep the old timing available so it can be put back at once.</li></ul>
 <h2>Limits of this result</h2><ul>{''.join(f'<li>{_e(c)}</li>' for c in limits(advice['layout']))}
-<li>Each period is simulated on its own for 30 minutes with steady traffic; the changes between periods are not simulated.</li></ul>
-<h2>Method</h2>
-<p class="muted">Simulator: SUMO. For each period, candidate fixed plans (cycle {', '.join(str(c) for c in (60, 90, 120, 160))} s, green split in
-proportion to each phase's traffic) were scored on {advice['tune_episodes']} selection runs and the best was kept if it beat the current plan; then the current plan,
-that plan and the density rule were compared on {n} fresh runs on identical traffic. Differences tested with Welch's t-test; the table reports mean ± 95% confidence interval.</p>
+<li>Each part of the day is simulated on its own for 30 minutes with steady traffic; the changes between parts of the day are not simulated.</li></ul>
+<h2>The evidence, part of the day by part of the day</h2>
+{_table(["Part of the day", "Option", "~Average vehicles waiting (± likely range)", "~Change", "Result"], evid)}
+<h2>For the engineer: how this was worked out</h2>
+<p class="muted">Simulator: SUMO. For each part of the day, fixed timings with a {', '.join(str(c) for c in (60, 90, 120, 160))} s round (green split in proportion to each
+phase's traffic, never below {floor:g} s) were scored on {advice['tune_episodes']} trial runs and the best was kept if it beat today's timing. Then today's timing, that timing
+and the density rule were compared on {n} new runs with identical traffic. Differences were tested with Welch's t-test (chance of luck below 0.05); the table shows
+the mean with a 95% confidence interval. The density rule keeps the order of greens, skips a road nobody is waiting on, holds each green for at least {rule['min']:g} s
+and at most {rule['max']:g} s, and ends a green early when its road has emptied (at most {rule['gap']} vehicle) or another road holds more than {rule['ratio']} times its
+vehicles. The minimum, maximum and gap settings match a standard vehicle-actuated controller; the "{rule['ratio']} times" test is custom logic an engineer would have to
+adapt to the controller in use.</p>
+<h2>Review</h2>
+<div class="sign"><div>Reviewed by (engineer)</div><div>Approved by</div><div>Date</div></div>
 </main></body></html>"""
+
+
+def _change(v: float) -> str:
+    return "no change" if round(v) == 0 else f"{abs(round(v))}% {'less' if v < 0 else 'more'}"
 
 
 def write_day_report(advice: dict, path: str) -> str:

@@ -71,6 +71,8 @@ def assess_period(period: dict, obs: dict) -> dict:
     after = _counts(obs.get("after", []), f"{period['label']} after")
     if len(before) < MIN_COUNTS or len(after) < MIN_COUNTS:
         return {**base, "outcome": "need_more_counts", "n_before": len(before), "n_after": len(after)}
+    if not any(before):
+        raise ImpactError(f"{period['label']}: every count before the change is 0, so there is nothing to compare with. Check the counts.")
     shift = None
     if obs.get("vehicles_per_hour_after"):
         shift = demand_shift(period["rates"], obs["vehicles_per_hour_after"])
@@ -106,7 +108,7 @@ def assess(advice: dict, observations: dict) -> dict:
         by_label[str(e["label"])] = e
     unknown = set(by_label) - {p["label"] for p in advice["periods"]}
     if unknown:
-        raise ImpactError(f"no period called {sorted(unknown)} in the day plan")
+        raise ImpactError(f"no part of the day called {', '.join(repr(u) for u in sorted(unknown))} in the day plan")
     def unobserved(p):
         keep = all(p[o]["choice"] == "current" for o in OPTIONS)      # nothing was recommended there, so nothing to measure
         return {"label": p["label"], "outcome": "nothing_applied" if keep else "not_measured"}
@@ -115,12 +117,14 @@ def assess(advice: dict, observations: dict) -> dict:
     counts = {}
     for r in periods:
         counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
-    return {"name": advice.get("name"), "periods": periods, "counts": counts, "headline": headline(periods, counts)}
+    return {"name": (advice.get("meta") or {}).get("title") or advice.get("name"), "periods": periods, "counts": counts, "headline": headline(periods, counts)}
 
 
 def headline(periods: list, counts: dict) -> str:
     judged = [r for r in periods if r["outcome"] in ("matches", "less_than_predicted", "no_change", "worse")]
     if not judged:
+        if counts.get("different_traffic"):
+            return "The traffic after the change was not like the traffic in the plan, so the counts cannot show whether it worked."
         return "Not enough counts yet to say whether the change worked."
     good = counts.get("matches", 0) + counts.get("less_than_predicted", 0)
     text = f"Waiting fell clearly in {good} of {len(judged)} measured periods"
