@@ -17,6 +17,8 @@ math { font-family: "STIX Two Math", "Latin Modern Math", serif; font-size: 23pt
 .who b { display: block; font-size: 25pt; color: var(--ink); font-weight: 600; margin-bottom: 1mm; }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14mm; padding-top: 8mm; }
+.box { border: 0.7mm solid #6b6b6b; border-radius: 2mm; padding: 5mm 7mm 6mm; }
+.col .box { flex: 1 1 auto; }
 .col { display: flex; flex-direction: column; gap: 8mm; }
 h2 { font-family: Georgia, "Times New Roman", serif; font-size: 31pt; line-height: 1.1; font-weight: 700; padding-bottom: 1.6mm; margin-bottom: 3mm; border-bottom: 0.5mm solid var(--soft); }
 p { font-size: 20.5pt; margin-bottom: 2.4mm; }
@@ -39,7 +41,7 @@ li { font-size: 20.5pt; }
 .ctl { display: grid; grid-template-columns: auto 1fr; gap: 1.4mm 5mm; font-size: 19pt; line-height: 1.3; margin-top: 2mm; }
 .ctl dt { font-weight: 700; white-space: nowrap; }
 .ctl dd { margin: 0; }
-.shot { width: 100%; aspect-ratio: 2292/1000; object-fit: cover; object-position: top; display: block; border: 0.5mm solid var(--soft); }
+.shot { width: 100%; aspect-ratio: 2292/1322; object-fit: cover; object-position: top; display: block; border: 0.5mm solid var(--soft); }
 .refs { margin-top: 6mm; padding: 3mm 0 6mm; border-top: 0.5mm solid var(--soft); display: grid; grid-template-columns: 1fr 100mm; gap: 14mm; font-size: 11.5pt; line-height: 1.34; color: var(--muted); }
 .refs b { color: var(--ink); } .refs li { font-size: 12pt; line-height: 1.3; }
 .refs ol { padding-left: 6mm; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5mm 8mm; }
@@ -56,7 +58,7 @@ li { font-size: 20.5pt; }
 
 <div class="grid">
  <div class="col">
-  <section><h2>Background and aim</h2>
+  <section class="box"><h2>Background and aim</h2>
    <p>Most junction signals run on a fixed timer: every road gets the same green, however many vehicles are waiting. A density-based signal control gives green to the road with more vehicles waiting; Nepal's first detector-based signals (Lalitpur, 2024) work this way.</p>
    <p>Kathmandu junctions mostly have one lane per road and a mixed fleet of motorcycles, cars, buses and goods vehicles. This project asks when a controller that learns from experience, a Deep Q-Learning (DQN) agent, makes vehicles wait less than the density-based control.</p>
    <dl class="ctl">
@@ -65,11 +67,11 @@ li { font-size: 20.5pt; }
     <dt>DQN agent</dt><dd>decides every 5 s which pair of roads gets green, using what it learned in simulation.</dd>
    </dl>
   </section>
-  <section><h2>Method</h2>
+  <section class="box"><h2>Method</h2>
    <!--PIPELINE-->
    <p style="margin-top:3mm">The junction is simulated in SUMO. Every 5 simulated seconds the agent reads the 15 numbers and chooses which roads get green. The network (15 inputs, two hidden layers of 64, 2 outputs: 5,314 weights) is written in NumPy without PyTorch.</p>
   </section>
-  <section><h2>The decision problem</h2>
+  <section class="box"><h2>The decision problem</h2>
    <p>We describe the junction as a Markov decision process (MDP): at each step the agent sees the situation (the <i>state</i>), picks something to do (the <i>action</i>) and gets a score (the <i>reward</i>). Learning means finding the choices that give the best score over time.</p>
    <p><i>State:</i> 15 numbers: queue length, vehicle count and waiting time on each of the four approaches, which road has green, and for how long. <i>Action:</i> north-south green or east-west green (a switch adds 3 s of yellow).</p>
    <p><i>Reward:</i> minus the number of vehicles stuck in queues, counted every simulated second, plus a small cost for switching. <i>b</i> is the number waiting outside to enter the junction.</p>
@@ -77,7 +79,7 @@ li { font-size: 20.5pt; }
    <p>The agent's <i>policy</i> is the rule it follows: pick the action with the highest learned value Q.</p>
    <div class="eq"><math display="block"><mi>π</mi><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mi>argmax</mi><mi>a</mi></munder><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>s</mi><mo>,</mo><mi>a</mi><mo stretchy="false">)</mo></math><span class="n">(2)</span></div>
   </section>
-  <section><h2>How a DQN learns</h2>
+  <section class="box"><h2>How a DQN learns</h2>
    <p><i>Q(s, a)</i> is the score the agent expects to collect from now on if it takes action <i>a</i> in state <i>s</i> and then keeps acting well. A neural network <i>Q<sub>θ</sub></i> estimates it. After each step the agent forms a target from what it just saw: the reward, plus the discounted value of the next state (γ = 0.99).</p>
    <div class="eq"><math display="block"><msub><mi>y</mi><mi>j</mi></msub><mo>=</mo><msub><mi>r</mi><mi>j</mi></msub><mo>+</mo><mi>γ</mi><msub><mi>Q</mi><msup><mi>θ</mi><mo>−</mo></msup></msub><mo stretchy="false">(</mo><msubsup><mi>s</mi><mi>j</mi><mo>′</mo></msubsup><mo>,</mo><munder><mi>argmax</mi><msup><mi>a</mi><mo>′</mo></msup></munder><msub><mi>Q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msubsup><mi>s</mi><mi>j</mi><mo>′</mo></msubsup><mo>,</mo><msup><mi>a</mi><mo>′</mo></msup><mo stretchy="false">)</mo><mo stretchy="false">)</mo></math><span class="n">(3)</span></div>
    <p>The network is then adjusted so that its estimate moves towards that target, over a random batch of B = 64 stored steps (<i>ℓ</i> is the Huber loss, which limits the effect of very large errors).</p>
@@ -87,25 +89,21 @@ li { font-size: 20.5pt; }
   </section>
  </div>
  <div class="col">
-  <section><h2>Using the density-based control to help training</h2>
+  <section class="box"><h2>Using the density-based control to help training</h2>
    <p>A DQN trained from nothing was unstable and lost to the density-based control. So during training the agent also studies example decisions made by that control, which give it a reasonable starting point (deep Q-learning from demonstrations, Hester et al. 2018).</p>
    <p>16 of the 64 examples in every training batch come from the density-based control; the other 48 are the agent's own experience. It is only a guide: the agent keeps learning from its own results, and in four of the five scenarios it ends up waiting less than the control it learned from.</p>
   </section>
-  <section><h2>Results: vehicles waiting, five scenarios</h2>
+  <section class="box"><h2>Results: vehicles waiting, five scenarios</h2>
    <div class="legend"><span><i style="background:#8a8985"></i>Fixed timer</span><span><i style="background:#eb6834"></i>Density-based</span><span><i style="background:#2a78d6"></i>DQN agent</span></div>
    <!--BARS-->
    <p class="cap" style="margin-top:2mm">Mean vehicles waiting over 60 runs per scenario (two separate sets of 30). Bar length is relative to the fixed timer; percentages are against the fixed timer. Each scenario uses the agent that waited least.</p>
+   <p style="margin-top:3mm">The agent waits 5 to 52% less than the density-based control in four scenarios and ties it in quiet traffic.</p>
   </section>
-  <section><h2>No single agent is best everywhere</h2>
-   <!--HEAT-->
-   <p class="cap" style="margin-top:2mm">Mean vehicles waiting over 30 runs. Five of the ten trained agents are shown; the other five never waited least in any scenario (all ten: docs/agent_by_scenario.md). Green: fewer waiting than the density-based control. Red: more. Outlined: the agent used for that scenario.</p>
-   <p style="margin-top:3mm">The paired agent waits 5 to 52% less than the density-based control in four scenarios and ties it in quiet traffic. The density-based control itself beat the fixed timer in every cell of a separate cars-only test (20 to 98% less).</p>
-  </section>
-  <section><h2>The web app, Signal Studio</h2>
+  <section class="box"><h2>The web app, Signal Studio</h2>
    <img class="shot" src="assets/app_wide.png" alt="Signal Studio showing the fixed timer, the density-based control and the DQN agent on the same traffic">
    <p class="cap" style="margin-top:2mm">The same vehicles for 30 simulated minutes under all three controllers, one run of the Balanced scenario. A 30-run test in the app then shows whether a gap is real or luck (Welch and paired t-tests; a verdict needs p &lt; 0.05, a change of at least 5% and at least 2 vehicles).</p>
   </section>
-  <section><h2>Limits and next steps</h2>
+  <section class="box"><h2>Limits and next steps</h2>
    <ul>
     <li>Simulation only: one junction, one lane per road, two signal phases. Vehicles do turn (10% left, 10% right) but there are no turn lanes and no pedestrians.</li>
     <li>The vehicle mix and the traffic scenarios are modelled, not counted on a real road.</li>
