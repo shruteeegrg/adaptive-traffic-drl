@@ -12,8 +12,8 @@ const TYPES = [
 ];
 const CONTROLLERS = [
   { key: "fixed", name: "Fixed Timer Traffic Signal Control", color: "#8a8985", sub: "Same greens all day." },
-  { key: "rule", name: "Density Based Traffic Signal Control", color: "#eb6834", sub: "Gives green to the road with more vehicles waiting." },
-  { key: "dqn", name: "Deep Q-Learning Agent Traffic Signal Control", color: "#2a78d6", sub: "Learned its timing by practising." },
+  { key: "rule", name: "Density Based Traffic Signal Control", color: "#eb6834", sub: "A written rule: green goes to the road with more vehicles waiting." },
+  { key: "dqn", name: "Deep Q-Learning Agent Traffic Signal Control", color: "#2a78d6", sub: "Learns from experience when to switch, with no written rule." },
 ];
 const CTRL_NAME = { fixed: "Fixed Timer Traffic Signal Control", rule: "Density Based Traffic Signal Control", dqn: "Deep Q-Learning Agent Traffic Signal Control" };
 const CTRL_SHORT = { fixed: "Fixed Timer", rule: "Density Based", dqn: "Deep Q-Learning Agent" };
@@ -47,12 +47,11 @@ const DEFAULTS = {
   mix: { motorcycle: 62, car: 22, bus: 8, goods: 8 },
   turns: { left: 10, right: 10 }, minutes: 30, swap: false,
 };
-const TRAIN_SECONDS_PER_EPISODE = 2.5, TRAIN_SECONDS_PER_SEED = 65;
 
 const state = {
   t: structuredClone(DEFAULTS), valid: true, dirty: true, scenarioId: null,
   agents: [], agentId: "generalist", speed: "normal", seedCounter: 0,
-  compare: null, evalRuns: 30, evalId: null, trainId: null, unlocked: 1, preset: null,
+  compare: null, evalRuns: 30, evalId: null, unlocked: 1, preset: null,
 };
 
 /* ───────────── helpers ───────────── */
@@ -140,11 +139,11 @@ function startHero() {
   };
   const draw = () => {
     const ph = heroPhase(HERO.clock);
-    g.clearRect(0, 0, S, S); g.fillStyle = "#0f1a2a"; g.beginPath(); g.roundRect(0, 0, S, S, 24); g.fill();
-    g.fillStyle = "#26364b"; g.fillRect(0, cy - rw, S, rw * 2); g.fillRect(cx - rw, 0, rw * 2, S);
-    g.strokeStyle = "#64748b"; g.lineWidth = 2; g.setLineDash([12, 10]);
+    const sc = scene(); g.clearRect(0, 0, S, S); g.fillStyle = sc.ground; g.beginPath(); g.roundRect(0, 0, S, S, 24); g.fill();
+    g.fillStyle = sc.road; g.fillRect(0, cy - rw, S, rw * 2); g.fillRect(cx - rw, 0, rw * 2, S);
+    g.strokeStyle = sc.dash; g.lineWidth = 2; g.setLineDash([12, 10]);
     [[0, cy, cx - rw, cy], [cx + rw, cy, S, cy], [cx, 0, cx, cy - rw], [cx, cy + rw, cx, S]].forEach(([a, b, c2, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); });
-    g.setLineDash([]); g.strokeStyle = "#cbd5e1"; g.lineWidth = 3;
+    g.setLineDash([]); g.strokeStyle = sc.stop; g.lineWidth = 3;
     [[cx - rw, cy - rw, cx, cy - rw], [cx, cy + rw, cx + rw, cy + rw], [cx - rw, cy, cx - rw, cy + rw], [cx + rw, cy - rw, cx + rw, cy]].forEach(([a, b, c2, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); });
     HERO.cars.forEach((v) => {
       const [x, y, ang] = place(v);
@@ -154,7 +153,7 @@ function startHero() {
     ["north", "south", "east", "west"].forEach((a) => {
       const [ux, uy] = DIRS[a], px = uy, py = -ux, st = (a === "north" || a === "south") ? ph.ns : ph.ew, d = rw + 10;
       const x = cx + ux * d + px * (rw - 8), y = cy + uy * d + py * (rw - 8);
-      g.fillStyle = "#0b1220"; g.beginPath(); g.roundRect(x - 9, y - 9, 18, 18, 5); g.fill();
+      g.fillStyle = sc.housing; g.beginPath(); g.roundRect(x - 9, y - 9, 18, 18, 5); g.fill();
       g.fillStyle = color[st]; g.shadowColor = color[st]; g.shadowBlur = 14; g.beginPath(); g.arc(x, y, 5.5, 0, 6.3); g.fill(); g.shadowBlur = 0;
     });
   };
@@ -193,6 +192,11 @@ function startHero() {
 }
 function stopHero() { cancelAnimationFrame(HERO.raf); HERO.raf = 0; }
 /* day / night: a data-theme attribute on <html>, remembered in this browser */
+const isDay = () => document.documentElement.dataset.theme === "day";
+/* colours of the animated junctions: white ground in day mode, dark in night mode */
+const scene = () => isDay()
+  ? { ground: "#ffffff", road: "#e2e8f0", dash: "#94a3b8", stop: "#94a3b8", housing: "#1e293b", label: "#334155" }
+  : { ground: "#0f1a2a", road: "#26364b", dash: "#64748b", stop: "#cbd5e1", housing: "#0b1220", label: "#cbd5e1" };
 function applyTheme(day) {
   document.documentElement.dataset.theme = day ? "day" : "";
   try { localStorage.setItem("ss-theme", day ? "day" : "night"); } catch (_) {}
@@ -207,13 +211,13 @@ function scenarioLine() {
 }
 function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
-  const demo = n >= 1 && n <= 4;
+  const demo = n >= 1 && n <= 3;
   $$(".sidebar .nav-item").forEach((b) => {
     const k = +b.dataset.nav, on = (k === 0 && n === 0) || (k === 7 && n === 7) || (k === 1 && demo);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   $("#substeps").hidden = !demo;
-  const chip = $("#scnchip"); chip.hidden = !(n >= 2 && n <= 4);
+  const chip = $("#scnchip"); chip.hidden = !(n >= 2 && n <= 3);
   if (!chip.hidden) { const s = scenarioLine(); chip.innerHTML = `<span>Scenario</span><b></b><em></em>`; $("b", chip).textContent = s.name; $("em", chip).textContent = s.detail; }
   $$("#substeps button").forEach((b) => {
     const k = +b.dataset.step;
@@ -222,7 +226,6 @@ function goStep(n) {
     if (k === n) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
   });
   window.scrollTo({ top: 0 });
-  if (n === 4) syncTrainUI();
   if (n === 1 && state.t.phases !== "pairs") { state.t.phases = "pairs"; renderLayout(); }   // the demo is a four-way junction, opposite roads together
   if (n === 1) startJunction(); else stopJunction();
   if (n === 0) startHero(); else stopHero();
@@ -358,8 +361,8 @@ function drawJunction(dt) {
   if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const g = J.ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   const cx = w / 2, cy = h / 2, rw = Math.min(w, h) * 0.17, lane = rw * 0.26;
-  g.fillStyle = "#26364b"; g.fillRect(0, cy - rw, w, rw * 2); g.fillRect(cx - rw, 0, rw * 2, h);
-  g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 2; g.setLineDash([10, 9]);
+  const sc = scene(); g.fillStyle = sc.road; g.fillRect(0, cy - rw, w, rw * 2); g.fillRect(cx - rw, 0, rw * 2, h);
+  g.strokeStyle = isDay() ? sc.dash : "rgba(255,255,255,.85)"; g.lineWidth = 2; g.setLineDash([10, 9]);
   [[0, cy, cx - rw, cy], [cx + rw, cy, w, cy], [cx, 0, cx, cy - rw], [cx, cy + rw, cx, h]].forEach(([a, b, x, y]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); });
   g.setLineDash([]);
   const speed = Math.min(w, h) * 0.34;
@@ -413,15 +416,16 @@ function junctionSVG(names, queues, green, color, cap = 12, greenNames = null) {
   const size = 300, mid = 150, half = 22, car = 8, step = 10, lane = 11;
   const away = { east: [[1, 0], 1], north: [[0, -1], 0], west: [[-1, 0], 1], south: [[0, 1], 0] };
   const labelAt = { east: [size - 6, mid + 44, "end"], north: [mid + 30, 14, "start"], west: [6, mid - 34, "start"], south: [mid - 30, size - 8, "end"] };
-  let o = `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Queues at the junction"><rect width="${size}" height="${size}" rx="8" fill="#0f1a2a"/>`;
-  o += `<rect x="0" y="${mid - half}" width="${size}" height="${2 * half}" fill="#26364b"/><rect x="${mid - half}" y="0" width="${2 * half}" height="${size}" fill="#26364b"/>`;
+  const sc = scene();
+  let o = `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Queues at the junction"><rect width="${size}" height="${size}" rx="8" fill="${sc.ground}"/>`;
+  o += `<rect x="0" y="${mid - half}" width="${size}" height="${2 * half}" fill="${sc.road}"/><rect x="${mid - half}" y="0" width="${2 * half}" height="${size}" fill="${sc.road}"/>`;
   [[0, mid, mid - half, mid], [mid + half, mid, size, mid], [mid, 0, mid, mid - half], [mid, mid + half, mid, size]]
-    .forEach(([a, b, c, d]) => { o += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#64748b" stroke-dasharray="6 5"/>`; });
+    .forEach(([a, b, c, d]) => { o += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${sc.dash}" stroke-dasharray="6 5"/>`; });
   names.forEach((n, i) => {
     if (!away[n]) return; const [[ux, uy], grp] = away[n], px = uy, py = -ux, q = queues[i] || 0;
-    for (let k = 0; k < Math.min(q, cap); k++) { const d = half + 6 + k * step; o += `<rect x="${(mid + ux * d + px * lane - car / 2).toFixed(0)}" y="${(mid + uy * d + py * lane - car / 2).toFixed(0)}" width="${car}" height="${car}" rx="2" fill="${color}" stroke="#0f1a2a" stroke-width="1"/>`; }
-    o += `<circle cx="${mid + ux * (half + 1) + px * lane}" cy="${mid + uy * (half + 1) + py * lane}" r="5" fill="${(greenNames ? greenNames.includes(n) : green === grp) ? "#1e9e5a" : "#c0392b"}" stroke="#0f1a2a" stroke-width="1.5"/>`;
-    const [tx, ty, an] = labelAt[n]; o += `<text x="${tx}" y="${ty}" font-size="11" fill="#cbd5e1" text-anchor="${an}">${n[0].toUpperCase() + n.slice(1)}: ${q}</text>`;
+    for (let k = 0; k < Math.min(q, cap); k++) { const d = half + 6 + k * step; o += `<rect x="${(mid + ux * d + px * lane - car / 2).toFixed(0)}" y="${(mid + uy * d + py * lane - car / 2).toFixed(0)}" width="${car}" height="${car}" rx="2" fill="${color}" stroke="${sc.ground}" stroke-width="1"/>`; }
+    o += `<circle cx="${mid + ux * (half + 1) + px * lane}" cy="${mid + uy * (half + 1) + py * lane}" r="5" fill="${(greenNames ? greenNames.includes(n) : green === grp) ? "#1e9e5a" : "#c0392b"}" stroke="${sc.ground}" stroke-width="1.5"/>`;
+    const [tx, ty, an] = labelAt[n]; o += `<text x="${tx}" y="${ty}" font-size="11" fill="${sc.label}" text-anchor="${an}">${n[0].toUpperCase() + n.slice(1)}: ${q}</text>`;
   });
   return o + "</svg>";
 }
@@ -460,7 +464,7 @@ async function startCompare() {
   let run;
   try { await ensureScenario(); run = await api("/api/compare", { body: { scenario_id: state.scenarioId, agent_id: state.agentId, seed: 40000 + state.seedCounter++ * 7, speed: state.speed } }); }
   catch (e) { $("#runstatus").textContent = ""; toast("Could not start the comparison: " + e.message); return; }
-  unlock(4); unlock(2); unlock(state.unlocked);
+  unlock(2); unlock(state.unlocked);
   const tick = async () => {
     let r; try { r = await api(`/api/compare/${run.id}?fixed=${counts.fixed}&rule=${counts.rule}&dqn=${counts.dqn}`); } catch (e) { clearInterval(state.poll); toast(e.message); return; }
     activeControllers().forEach((c) => {
@@ -492,12 +496,6 @@ function syncAgentUI() {
   $("#comparetitle").textContent = pairs ? "Three timings, the same traffic" : "Fixed timer against density based, on the same traffic";
   if (!pairs) $("#agentnote").textContent = "There is no trained agent for this layout yet, so the fixed timer is compared with the density based control.";
   else { const a = state.agents.find((x) => x.id === state.agentId); $("#agentnote").textContent = a ? a.note : ""; }
-}
-function syncTrainUI() {
-  const pairs = isPairs();
-  $("#startTrain").disabled = !pairs;
-  if (!pairs) $("#tr-est").textContent = "Training your own agent is only available for the 'opposite roads together' layout so far. For one road at a time, the density rule is the recommendation.";
-  else trainEstimate();
 }
 /* the server names each agent plainly (see AGENT_NAMES in web/server.py); a training job gets its start time */
 function agentLabel(a) {
@@ -555,11 +553,10 @@ function renderResult(r) {
       <div style="overflow-x:auto"><table><tr><th>Timing</th><th class="n">Vehicles waiting</th><th class="n">Change vs fixed</th><th class="n">Chance it is luck</th><th class="n">Wait per vehicle (s)</th><th class="n">Vehicles per hour</th><th>Result</th></tr>${rows}</table></div>
       <p class="hint" style="margin-top:8px">Better = unlikely to be luck (below 0.05) and at least 5%.</p></div>
     <details class="card fold"><summary>Limits of this result</summary><ul class="list" id="caveats"></ul></details>
-    <div class="linkrow"><a class="cta" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a>${isPairs() ? '<button class="ghost" id="toTrain">Optional: train your own agent →</button>' : ""}</div></div>`;
+    <div class="linkrow"><a class="cta" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a></div></div>`;
   $(".headline .big", root).textContent = a.headline; $(".headline .tag", root).textContent = "How sure: " + a.confidence;
   a.reasons.forEach((t) => { const li = el("li"); li.textContent = t; $(".headline ul", root).append(li); });
   a.caveats.forEach((t) => { const li = el("li"); li.textContent = t; $("#caveats", root).append(li); });
-  if ($("#toTrain", root)) $("#toTrain", root).addEventListener("click", () => goStep(4));
   root.hidden = false;
 }
 async function startEval() {
@@ -590,55 +587,6 @@ function evalEstimate() {
 function bindEval() {
   evalEstimate();
   $("#startEval").addEventListener("click", startEval);
-}
-
-/* ───────────── step 4: training ───────────── */
-function trainEstimate() {
-  const ep = +$("#tr-ep").value, sd = +$("#tr-seeds").value;
-  $("#o-tr-ep").textContent = ep; $("#o-tr-seeds").textContent = sd;
-  $("#tr-est").textContent = `About ${Math.round(sd * (ep * TRAIN_SECONDS_PER_EPISODE + TRAIN_SECONDS_PER_SEED) / 60)} minutes on a laptop.`;
-}
-function sparkline(vals) {
-  if (!vals.length) return ""; const W = 900, H = 140, L = 10, T = 8, B = 8, lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
-  const x = (i) => L + (W - 2 * L) * i / Math.max(vals.length - 1, 1), y = (v) => H - B - (H - T - B) * (v - lo) / span;
-  return `<polyline fill="none" stroke="#2a78d6" stroke-width="${c.key === "dqn" ? 3.6 : 2}" stroke-linejoin="round" points="${vals.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ")}"/>`;
-}
-async function startTrain() {
-  $("#traincfg").hidden = true; $("#trainresult").hidden = true; $("#trainprogress").hidden = false; $("#trtitle").textContent = "Training…";
-  let job;
-  try { await ensureScenario(); job = await api("/api/train", { body: { scenario_id: state.scenarioId, episodes: +$("#tr-ep").value, seeds: +$("#tr-seeds").value } }); }
-  catch (e) { toast("Could not start training: " + e.message); $("#traincfg").hidden = false; $("#trainprogress").hidden = true; return; }
-  state.trainId = job.id; $("#cancelTrain").disabled = false; $("#cancelTrain").textContent = "Cancel training";
-  const tick = async () => {
-    let r; try { r = await api("/api/train/" + job.id); } catch (e) { clearInterval(state.trainPoll); toast(e.message); return; }
-    const s = r.status, eps = Math.max(s.episodes || 1, 1), seeds = Math.max((s.seeds || []).length, 1);
-    if (s.state === "queued" || s.state === "running") {
-      const done = (s.seed_index || 0) * eps + (s.episode || 0); $("#trbar").style.width = Math.min(100, 100 * done / (seeds * eps)) + "%";
-      $("#trtext").textContent = `${s.message || "Starting"} · ${s.stage || ""} · episode ${s.episode || 0} of ${eps}`; $("#trchart").innerHTML = sparkline(s.rewards || []);
-    } else {
-      clearInterval(state.trainPoll); $("#trainprogress").hidden = true; $("#traincfg").hidden = false;
-      if (s.state === "done" && r.result) renderTrained(r);
-      else if (s.state === "cancelled") toast("Training was cancelled. No agent was kept.");
-      else toast("Training " + (s.state === "stalled" ? "stopped reporting" : "failed") + (s.message ? ": " + s.message : ""), 9000);
-    }
-  };
-  state.trainPoll = setInterval(tick, 2000); tick();
-}
-function renderTrained(r) {
-  const res = r.result, ref = res.reference_waiting, root = $("#trainresult");
-  root.innerHTML = `<div class="card trainres"><h3>Training finished</h3>
-    <table><tr><th>Training attempt</th><th class="n">Vehicles waiting on check runs</th></tr>
-    ${res.seeds.map((s) => `<tr><td>Attempt ${+s.seed + 1}${s.seed === res.chosen_seed ? " (best, kept)" : ""}</td><td class="n">${num(s.mean_total_waiting)}</td></tr>`).join("")}
-    <tr><td>${CTRL_NAME.fixed}, same runs</td><td class="n">${num(ref.fixed)}</td></tr><tr><td>${CTRL_NAME.rule}, same runs</td><td class="n">${num(ref.rule)}</td></tr></table>
-    <p class="hint" style="margin:10px 0"></p><button class="cta" id="useAgent">Use this agent in the comparison →</button></div>`;
-  $(".hint", root).textContent = res.note; root.hidden = false;
-  $("#useAgent", root).addEventListener("click", async () => { await loadAgents(r.agent_id); goStep(2); startCompare(); });
-  loadAgents(r.agent_id);
-}
-function bindTrain() {
-  ["#tr-ep", "#tr-seeds"].forEach((s) => $(s).addEventListener("input", trainEstimate)); trainEstimate();
-  $("#startTrain").addEventListener("click", startTrain);
-  $("#cancelTrain").addEventListener("click", async () => { try { await api(`/api/train/${state.trainId}/cancel`, { method: "POST" }); $("#cancelTrain").disabled = true; $("#cancelTrain").textContent = "Cancelling… this can take up to a minute"; toast("Cancelling…"); } catch (e) { toast(e.message); } });
 }
 
 /* ───────────── plan the day: a three-step form, then results ───────────── */
@@ -1009,7 +957,7 @@ function showGate(mode) {
   const forms = {
     login: { title: "Welcome back", lead: "Sign in to watch the demo.", tabs: true, submit: "Sign in",
       body: field("username", "User name", "text", 'autocomplete="username" required autocapitalize="none" spellcheck="false"') + field("password", "Password", "password", 'autocomplete="current-password" required') + show },
-    signup: { title: "Create your account", lead: "It takes a few seconds. You can then watch the demo and train an agent.", tabs: true, submit: "Create account",
+    signup: { title: "Create your account", lead: "It takes a few seconds. You can then watch the demo and test it.", tabs: true, submit: "Create account",
       body: field("name", "Full name", "text", 'required maxlength=60 autocomplete="name"') + field("username", "User name", "text", `required autocapitalize="none" spellcheck="false" autocomplete="username" ${NAME_RULE} aria-describedby="g-username-hint"`, "3 to 40 characters: lower-case letters, digits, . _ -")
         + pw("password", "Password", "new-password", "At least 10 characters. Avoid common words and your own name.") + show },
     setup: { title: "Turn on sign-in", lead: "This creates the first account, an admin. After this, everyone signs in or creates an account.", tabs: false, submit: "Create admin account",
@@ -1131,7 +1079,7 @@ function renderApproval(ap) {
 }
 
 bindDay();
-bindTraffic(); bindCompare(); bindEval(); bindTrain(); buildTrio();
+bindTraffic(); bindCompare(); bindEval(); buildTrio();
 loadAgents().catch((e) => toast("Could not load the agents: " + e.message));
 goStep(0);
 const openFromAddress = () => { const m = /^#plan=([a-f0-9]{6,32})$/.exec(location.hash); if (m && m[1] !== state.dayId) openPlan(m[1]); };
