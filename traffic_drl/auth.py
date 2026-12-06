@@ -4,11 +4,10 @@ Design (kept deliberately small, standard library only):
 
   * Accounts live in `<workspace>/auth/users.json` (written atomically, readable only by the owner). Passwords are
     stored as scrypt hashes with a random salt, never as text.
-  * Four roles, each able to do everything the one before can:
-        viewer    read plans and reports
-        analyst   run plans and the demo, import spreadsheets, check results, train
-        engineer  approve (or withdraw approval of) a plan
-        admin     add and manage people, read the activity log
+  * Two roles. Anyone can create an account (always a `user`): users watch the demo, test and train.
+        user      use the whole demo
+        admin     only the admin pages: see the people, change roles (the only way to make another admin), read the activity log
+    Accounts made under the older four-role scheme (viewer, analyst, engineer) are read as `user`.
   * Sessions are random tokens kept on the server (only a hash of the token is stored); the browser holds the token in
     an HttpOnly, SameSite=Strict cookie. They end after 8 hours, or after 2 hours without use.
   * Five wrong passwords for a name lock that name for five minutes.
@@ -28,16 +27,17 @@ import threading
 import time
 from pathlib import Path
 
-ROLES = ("viewer", "analyst", "engineer", "admin")
+ROLES = ("user", "admin")
 RANK = {r: i for i, r in enumerate(ROLES)}
-ROLE_TEXT = {"viewer": "Can read plans and reports", "analyst": "Can run plans and check results",
-             "engineer": "Can also approve plans", "admin": "Can also manage people and read the activity log"}
+ROLE_TEXT = {"user": "Can watch the live demo, test and train agents", "admin": "Manages people and roles; reads the activity log"}
 
 SESSION_MAX_SECONDS = 8 * 3600
 SESSION_IDLE_SECONDS = 2 * 3600
 LOCK_AFTER = 5
 LOCK_SECONDS = 300
 MIN_PASSWORD = 10
+MAX_ACCOUNTS = 500
+SIGNUPS_PER_HOUR = 10
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,39}$")
 COMMON = {"password", "password1", "1234567890", "qwertyuiop", "letmein123", "welcome123", "admin12345", "traffic123", "kathmandu1",
           "nepal12345", "signalstudio"}
@@ -72,6 +72,7 @@ class Auth:
         self._lock = threading.RLock()
         self._sessions = {}          # sha256(token) -> {"user", "created", "seen"}
         self._failures = {}          # username -> {"count", "until"}
+        self._signups = {}           # ip -> times of recent sign-ups
 
     # ---------------------------------------------------------------------------------------------- accounts
     def _read(self) -> dict:
@@ -116,11 +117,24 @@ class Auth:
         u = self._read().get(username)
         if not u:
             return {}
-        return {"username": username, "role": u["role"], "name": u["name"], "disabled": bool(u.get("disabled")),
+        return {"username": username, "role": "admin" if u["role"] == "admin" else "user", "name": u["name"], "disabled": bool(u.get("disabled")),
                 "must_change": bool(u.get("must_change")), "created": u.get("created")}
 
     def list_users(self) -> list:
         return sorted((self.public(n) for n in self._read()), key=lambda u: u["username"])
+
+    def sign_up(self, username: str, password: str, display_name: str = "", ip: str = "") -> dict:
+        """Anyone may create an account; it is always a plain user. Admins are made only by an admin changing a role."""
+        with self._lock:
+            if len(self._read()) >= MAX_ACCOUNTS:
+                raise AuthError("This server has reached its limit of accounts. Ask the admin.")
+            recent = [t for t in self._signups.get(ip, []) if t > self.clock() - 3600]
+            if ip and len(recent) >= SIGNUPS_PER_HOUR:
+                raise AuthError("Too many accounts were created from this computer. Try again later.")
+            out = self.add_user(username, password, "user", display_name, must_change=False, by=username)
+            if ip:
+                self._signups[ip] = recent + [self.clock()]
+        return out
 
     def _edit(self, username: str, by: str, action: str, **changes) -> dict:
         with self._lock:

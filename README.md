@@ -76,7 +76,7 @@ traffic-drl users list | role | disable | enable | reset-password | activity
 TRAFFIC_DRL_AUTH=required traffic-drl serve                           # refuse to start with no accounts
 ```
 
-Roles, each able to do what the one before can: **viewer** (read plans and reports), **analyst** (run plans, import spreadsheets, check results, train), **engineer** (approve or withdraw approval of a plan; the approver's name, role, time and note are printed at the top of the report), **admin** (manage people, read the activity log). Passwords are scrypt-hashed, sessions are server-side with an HttpOnly SameSite=Strict cookie (8 h, 2 h idle), five wrong passwords lock a name for five minutes, and every sign-in, plan, approval and account change is written to `projects/auth/audit.jsonl`. This is built for a single-server, on-premises setup; it has no single sign-on, and it should sit behind HTTPS if exposed beyond one computer.
+Two roles. Anyone can **create an account** on the sign-in page (it is always a **user**: watch the live demo, test and train). Only an **admin** sees the people-and-roles page, can switch people off, reset passwords and make another admin. Accounts live in `<workspace>/auth/users.json` (scrypt-hashed passwords, no database needed) and every sign-in and change is appended to `auth/audit.jsonl`. Accounts made under the earlier four-role scheme count as users.
 
 ## Junction shapes
 

@@ -18,7 +18,7 @@ def home(tmp_path, monkeypatch):
     return tmp_path
 
 
-def make(home, role_names=("viewer", "analyst", "engineer", "admin")):
+def make(home, role_names=("user", "admin")):
     """An app with one account per role (user name = role name)."""
     from traffic_drl.auth import Auth
 
@@ -70,18 +70,17 @@ def test_wrong_password_and_lockout(home):
 
 def test_roles_gate_requests(home):
     app = make(home)
-    viewer, analyst, engineer = (signed_in(app, n) for n in ("viewer", "analyst", "engineer"))
+    user, admin = signed_in(app, "user"), signed_in(app, "admin")
     did = finished_plan(home)
-    assert viewer.get("/api/days").status_code == 200
-    assert viewer.post("/api/preview", json={}, headers=H).status_code == 403
-    assert analyst.post("/api/preview", json={}, headers=H).status_code != 403
-    assert analyst.post(f"/api/day/{did}/approve", json={}, headers=H).status_code == 403
-    assert engineer.post(f"/api/day/{did}/approve", json={}, headers=H).status_code == 200
-    assert engineer.get("/api/admin/users").status_code == 403
+    assert user.get("/api/days").status_code == 200
+    assert user.post("/api/preview", json={}, headers=H).status_code != 403
+    assert user.post(f"/api/day/{did}/approve", json={}, headers=H).status_code == 403
+    assert admin.post(f"/api/day/{did}/approve", json={}, headers=H).status_code == 200
+    assert user.get("/api/admin/users").status_code == 403 and user.post("/api/admin/users/user-user/role", json={"role": "admin"}, headers=H).status_code == 403
 
 
 def test_a_request_without_the_page_header_is_refused_when_signed_in(home):
-    c = signed_in(make(home), "analyst")
+    c = signed_in(make(home), "user")
     r = c.post("/api/preview", json={})
     assert r.status_code == 403 and "did not come" in r.json()["error"]
 
@@ -89,7 +88,7 @@ def test_a_request_without_the_page_header_is_refused_when_signed_in(home):
 def test_cookie_is_http_only_and_strict_and_logout_ends_the_session(home):
     app = make(home)
     c = TestClient(app)
-    r = c.post("/api/auth/login", json={"username": "viewer-user", "password": PW}, headers=H)
+    r = c.post("/api/auth/login", json={"username": "user-user", "password": PW}, headers=H)
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie
     assert c.get("/api/days").status_code == 200
@@ -99,21 +98,21 @@ def test_cookie_is_http_only_and_strict_and_logout_ends_the_session(home):
 
 def test_approval_is_recorded_shown_in_the_report_and_can_be_withdrawn(home):
     app = make(home)
-    eng = signed_in(app, "engineer")
+    eng = signed_in(app, "admin")
     did = finished_plan(home)
     assert eng.post(f"/api/day/{did}/withdraw", json={}, headers=H).status_code == 409        # nothing to withdraw yet
     ok = eng.post(f"/api/day/{did}/approve", json={"note": "checked on site"}, headers=H).json()["approval"]
-    assert ok["status"] == "approved" and ok["by"] == "engineer-user" and ok["role"] == "engineer"
+    assert ok["status"] == "approved" and ok["by"] == "admin-user" and ok["role"] == "admin"
     assert eng.get(f"/api/day/{did}").json()["approval"]["note"] == "checked on site"
     assert eng.get("/api/days").json()["plans"][0]["approval"] == "approved"
     page = eng.get(f"/api/day/{did}/report.html").text
-    assert "Approved by Engineer (engineer)" in page and "checked on site" in page
+    assert "Approved by Admin (admin)" in page and "checked on site" in page
     eng.post(f"/api/day/{did}/withdraw", json={}, headers=H)
     assert "Approval withdrawn by" in eng.get(f"/api/day/{did}/report.html").text
 
 
 def test_approval_note_is_escaped_in_the_report(home):
-    eng = signed_in(make(home), "engineer")
+    eng = signed_in(make(home), "admin")
     did = finished_plan(home)
     eng.post(f"/api/day/{did}/approve", json={"note": "<script>alert(1)</script>"}, headers=H)
     assert "<script>alert(1)" not in eng.get(f"/api/day/{did}/report.html").text
@@ -128,11 +127,11 @@ def test_approval_needs_sign_in_to_be_on(home):
 def test_admin_manages_people_and_cannot_remove_the_last_admin(home):
     app = make(home)
     admin = signed_in(app, "admin")
-    r = admin.post("/api/admin/users", json={"username": "new.person", "password": PW + "x", "role": "analyst", "name": "New Person"}, headers=H)
+    r = admin.post("/api/admin/users", json={"username": "new.person", "password": PW + "x", "role": "user", "name": "New Person"}, headers=H)
     assert r.status_code == 200 and r.json()["user"]["must_change"] is True
-    assert admin.post("/api/admin/users", json={"username": "new.person", "password": PW + "x", "role": "analyst"}, headers=H).status_code == 422
-    assert admin.post("/api/admin/users/new.person/role", json={"role": "engineer"}, headers=H).json()["user"]["role"] == "engineer"
+    assert admin.post("/api/admin/users", json={"username": "new.person", "password": PW + "x", "role": "user"}, headers=H).status_code == 422
     assert admin.post("/api/admin/users/admin-user/disabled", json={"disabled": True}, headers=H).status_code == 422
+    assert admin.post("/api/admin/users/new.person/role", json={"role": "admin"}, headers=H).json()["user"]["role"] == "admin"
     actions = [a["action"] for a in admin.get("/api/admin/activity").json()["activity"]]
     assert "user_added" in actions and "role_changed" in actions and "login" in actions
 
@@ -140,7 +139,7 @@ def test_admin_manages_people_and_cannot_remove_the_last_admin(home):
 def test_a_new_person_must_choose_their_own_password_first(home):
     app = make(home)
     admin = signed_in(app, "admin")
-    admin.post("/api/admin/users", json={"username": "fresh.user", "password": PW + "x", "role": "analyst"}, headers=H)
+    admin.post("/api/admin/users", json={"username": "fresh.user", "password": PW + "x", "role": "user"}, headers=H)
     c = TestClient(app)
     assert c.post("/api/auth/login", json={"username": "fresh.user", "password": PW + "x"}, headers=H).status_code == 200
     blocked = c.get("/api/days")
@@ -151,9 +150,9 @@ def test_a_new_person_must_choose_their_own_password_first(home):
 
 def test_disabling_an_account_ends_its_session(home):
     app = make(home)
-    admin, viewer = signed_in(app, "admin"), signed_in(app, "viewer")
+    admin, viewer = signed_in(app, "admin"), signed_in(app, "user")
     assert viewer.get("/api/days").status_code == 200
-    admin.post("/api/admin/users/viewer-user/disabled", json={"disabled": True}, headers=H)
+    admin.post("/api/admin/users/user-user/disabled", json={"disabled": True}, headers=H)
     assert viewer.get("/api/days").status_code == 401
 
 
@@ -172,3 +171,18 @@ def test_first_account_setup_and_required_mode(home, monkeypatch):
 def test_security_headers(home):
     r = TestClient(create_app()).get("/")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["referrer-policy"] == "no-referrer"
+
+
+def test_anyone_can_sign_up_as_a_user_and_cannot_pick_the_role(home):
+    app = make(home)
+    c = TestClient(app)
+    r = c.post("/api/auth/signup", json={"username": "visitor.one", "password": PW, "name": "Visitor One", "role": "admin"}, headers=H)
+    assert r.status_code == 200 and r.json()["user"]["role"] == "user"
+    assert c.get("/api/days").status_code == 200                              # signed in straight away
+    assert c.get("/api/admin/users").status_code == 403                      # and cannot reach the admin pages
+    assert c.post("/api/auth/signup", json={"username": "visitor.one", "password": PW}, headers=H).status_code == 422
+
+
+def test_sign_up_is_refused_while_sign_in_is_off(home):
+    with TestClient(create_app()) as c:
+        assert c.post("/api/auth/signup", json={"username": "visitor.one", "password": PW}).status_code == 409
