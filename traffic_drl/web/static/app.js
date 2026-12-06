@@ -11,18 +11,18 @@ const TYPES = [
   { key: "goods", label: "Light goods", color: "#2f9e9e", len: 27, wid: 12 },
 ];
 const CONTROLLERS = [
-  { key: "fixed", name: "Fixed Timer Traffic Signal Control", color: "#8a8985", sub: "The same green times all day, whatever the traffic does." },
-  { key: "rule", name: "Density Based Traffic Signal Control", color: "#eb6834", sub: "Counts the vehicles waiting on each road, skips a road nobody is waiting on, and ends a green early when the road empties." },
-  { key: "dqn", name: "Deep Q-Learning Agent Traffic Signal Control", color: "#2a78d6", sub: "A neural network that learned its timing by practising in the simulator." },
+  { key: "fixed", name: "Fixed Timer Traffic Signal Control", color: "#8a8985", sub: "Same greens all day." },
+  { key: "rule", name: "Density Based Traffic Signal Control", color: "#eb6834", sub: "Gives green to the road with more vehicles waiting." },
+  { key: "dqn", name: "Deep Q-Learning Agent Traffic Signal Control", color: "#2a78d6", sub: "Learned its timing by practising." },
 ];
 const CTRL_NAME = { fixed: "Fixed Timer Traffic Signal Control", rule: "Density Based Traffic Signal Control", dqn: "Deep Q-Learning Agent Traffic Signal Control" };
 const CTRL_SHORT = { fixed: "Fixed Timer", rule: "Density Based", dqn: "Deep Q-Learning Agent" };
 const PRESETS = [
-  { name: "Balanced", blurb: "All four roads carry the same traffic.", rates: { north: 500, east: 500, south: 500, west: 500 }, swap: false },
-  { name: "Morning rush", blurb: "North and south are busy, east and west are lighter.", rates: { north: 800, east: 350, south: 800, west: 350 }, swap: false },
-  { name: "Tidal swing", blurb: "The busy roads swap halfway through the 30 minutes.", rates: { north: 900, east: 300, south: 900, west: 300 }, swap: true },
-  { name: "Near capacity", blurb: "Every road is close to the most one lane can carry.", rates: { north: 850, east: 850, south: 850, west: 850 }, swap: false },
-  { name: "Quiet period", blurb: "Few vehicles. A good timing should barely make anyone wait.", rates: { north: 120, east: 120, south: 120, west: 120 }, swap: false },
+  { name: "Balanced", blurb: "Equal on every road.", rates: { north: 500, east: 500, south: 500, west: 500 }, swap: false },
+  { name: "Morning rush", blurb: "North and south are busy.", rates: { north: 800, east: 350, south: 800, west: 350 }, swap: false },
+  { name: "Tidal swing", blurb: "The busy roads swap halfway.", rates: { north: 900, east: 300, south: 900, west: 300 }, swap: true },
+  { name: "Near capacity", blurb: "Every road almost full.", rates: { north: 850, east: 850, south: 850, west: 850 }, swap: false },
+  { name: "Quiet period", blurb: "Few vehicles.", rates: { north: 120, east: 120, south: 120, west: 120 }, swap: false },
 ];
 const ORDER = ["east", "north", "west", "south"], YELLOW = 3;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -147,7 +147,7 @@ function planText() {
 }
 function renderCycle() {
   const p = planText();
-  $("#cycle").textContent = `One full cycle takes ${p.cycle} s (including ${YELLOW} s of yellow after each green). A road waits about ${p.reds} on red.`;
+  $("#cycle").textContent = `Cycle ${p.cycle} s · each road waits ${p.reds} on red`;
 }
 function renderLayout() {
   $("#greens").innerHTML = phaseList().map((p) => `<label>${p.label}<input type="number" min="5" max="180" step="1" data-k="${p.key}" value="${state.t.green[p.key]}"></label>`).join("");
@@ -208,8 +208,8 @@ function bindTraffic() {
   };
   $("#presets").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) apply(+b.dataset.i); });
   $("#scenarios").innerHTML = PRESETS.map((p, i) => {
-    const per = (r) => `${r.north}${r.north === r.south ? "" : "/" + r.south} north–south · ${r.east}${r.east === r.west ? "" : "/" + r.west} east–west`;
-    return `<button class="scenario" data-i="${i}"><h3>${p.name}</h3><p>${p.blurb}</p><small>${per(p.rates)} vehicles per hour</small><span class="go">Watch this scenario →</span></button>`;
+    const r = p.rates, ns = r.north === r.south ? r.north : `${r.north}/${r.south}`, ew = r.east === r.west ? r.east : `${r.east}/${r.west}`;
+    return `<button class="scenario" data-i="${i}"><span class="mini" aria-hidden="true"><i style="--w:${Math.round(r.north / 10)}%"></i><i style="--w:${Math.round(r.east / 10)}%"></i></span><h3>${p.name}</h3><p>${p.blurb}</p><small><b>${ns}</b> N–S · <b>${ew}</b> E–W <span>veh/h</span></small></button>`;
   }).join("");
   $("#scenarios").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; apply(+b.dataset.i); goStep(1); });
   APPROACHES.forEach((a) => {
@@ -272,27 +272,43 @@ function drawJunction(dt) {
 /* ───────────── step 2: live comparison ───────────── */
 function buildTrio() {
   $("#trio").innerHTML = activeControllers().map((c) => `
-    <div class="card ctl" id="ctl-${c.key}">
-      <h2><i style="background:${c.color}"></i>${c.name}</h2><p class="sub">${c.key === "fixed" ? `Repeats ${planText().greens} s of green per phase, whatever the traffic does.` : c.sub}</p>
+    <div class="ctl" id="ctl-${c.key}" style="--accent:${c.color}">
+      <div class="ctl-top"><h2><i></i>${c.name}</h2></div>
+      <p class="sub">${c.key === "fixed" ? `Green ${planText().greens} s, always.` : c.sub}</p>
+      <div class="hero"><b data-m="delta" class="${c.key === "fixed" ? "base" : ""}">${c.key === "fixed" ? "Baseline" : "–"}</b><span>${c.key === "fixed" ? "the one to beat" : "vs Fixed Timer"}</span><span class="badge" hidden>Fewest waiting</span></div>
       <div class="lamps"><div class="lamp">Waiting to start</div></div>
       <div class="jsvg"></div>
-      <div class="metrics"><div><b data-m="waiting">–</b><span>waiting now</span></div><div><b data-m="arrived">–</b><span>served</span></div><div><b data-m="switches">–</b><span>switches</span></div></div>
+      <div class="metrics"><div><b data-m="waiting">–</b><span>waiting</span></div><div><b data-m="arrived">–</b><span>served</span></div><div><b data-m="switches">–</b><span>switches</span></div></div>
     </div>`).join("");
-  $("#legend").innerHTML = activeControllers().map((c) => `<span><i class="sw" style="background:${c.color}"></i>${c.name}</span>`).join("");
+  $("#legend").innerHTML = activeControllers().map((c) => `<span><i class="sw" style="background:${c.color}"></i>${CTRL_SHORT[c.key]}</span>`).join("");
+}
+/* running average of vehicles waiting so far, per timing: the hero number and the "fewest waiting" badge follow it */
+function updateHeroes(series) {
+  const mean = (k) => { const p = series[k]; return p.length ? p.reduce((s, x) => s + x.w, 0) / p.length : null; };
+  const f = mean("fixed"), means = Object.fromEntries(activeControllers().map((c) => [c.key, mean(c.key)]));
+  let best = null; const enough = Math.min(...activeControllers().map((c) => series[c.key].length)) > 24;
+  activeControllers().forEach((c) => { if (means[c.key] !== null && (best === null || means[c.key] < means[best])) best = c.key; });
+  activeControllers().forEach((c) => {
+    const card = $("#ctl-" + c.key); if (!card) return;
+    const d = $('[data-m="delta"]', card);
+    if (c.key !== "fixed" && f && means[c.key] !== null && f > 0.5) { const pct = Math.round((means[c.key] - f) / f * 100); d.textContent = (pct > 0 ? "+" : pct < 0 ? "−" : "") + Math.abs(pct) + "%"; d.className = pct < -4 ? "good" : pct > 4 ? "bad" : ""; }
+    const clear = enough && best === c.key && Object.keys(means).every((k) => k === c.key || means[k] === null || means[k] > means[c.key] * 1.05);
+    card.classList.toggle("lead", clear); $(".badge", card).hidden = !clear;
+  });
 }
 function junctionSVG(names, queues, green, color, cap = 12, greenNames = null) {
   const size = 300, mid = 150, half = 22, car = 8, step = 10, lane = 11;
   const away = { east: [[1, 0], 1], north: [[0, -1], 0], west: [[-1, 0], 1], south: [[0, 1], 0] };
   const labelAt = { east: [size - 6, mid + 44, "end"], north: [mid + 30, 14, "start"], west: [6, mid - 34, "start"], south: [mid - 30, size - 8, "end"] };
-  let o = `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Queues at the junction"><rect width="${size}" height="${size}" rx="8" fill="#eef1ee"/>`;
-  o += `<rect x="0" y="${mid - half}" width="${size}" height="${2 * half}" fill="#6b7378"/><rect x="${mid - half}" y="0" width="${2 * half}" height="${size}" fill="#6b7378"/>`;
+  let o = `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Queues at the junction"><rect width="${size}" height="${size}" rx="8" fill="#0f1a2a"/>`;
+  o += `<rect x="0" y="${mid - half}" width="${size}" height="${2 * half}" fill="#26364b"/><rect x="${mid - half}" y="0" width="${2 * half}" height="${size}" fill="#26364b"/>`;
   [[0, mid, mid - half, mid], [mid + half, mid, size, mid], [mid, 0, mid, mid - half], [mid, mid + half, mid, size]]
-    .forEach(([a, b, c, d]) => { o += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#fff" stroke-dasharray="6 5"/>`; });
+    .forEach(([a, b, c, d]) => { o += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#64748b" stroke-dasharray="6 5"/>`; });
   names.forEach((n, i) => {
     if (!away[n]) return; const [[ux, uy], grp] = away[n], px = uy, py = -ux, q = queues[i] || 0;
-    for (let k = 0; k < Math.min(q, cap); k++) { const d = half + 6 + k * step; o += `<rect x="${(mid + ux * d + px * lane - car / 2).toFixed(0)}" y="${(mid + uy * d + py * lane - car / 2).toFixed(0)}" width="${car}" height="${car}" rx="2" fill="${color}" stroke="#fff" stroke-width="1"/>`; }
-    o += `<circle cx="${mid + ux * (half + 1) + px * lane}" cy="${mid + uy * (half + 1) + py * lane}" r="5" fill="${(greenNames ? greenNames.includes(n) : green === grp) ? "#1e9e5a" : "#c0392b"}" stroke="#fff" stroke-width="1.5"/>`;
-    const [tx, ty, an] = labelAt[n]; o += `<text x="${tx}" y="${ty}" font-size="11" fill="#12202e" text-anchor="${an}">${n[0].toUpperCase() + n.slice(1)}: ${q}</text>`;
+    for (let k = 0; k < Math.min(q, cap); k++) { const d = half + 6 + k * step; o += `<rect x="${(mid + ux * d + px * lane - car / 2).toFixed(0)}" y="${(mid + uy * d + py * lane - car / 2).toFixed(0)}" width="${car}" height="${car}" rx="2" fill="${color}" stroke="#0f1a2a" stroke-width="1"/>`; }
+    o += `<circle cx="${mid + ux * (half + 1) + px * lane}" cy="${mid + uy * (half + 1) + py * lane}" r="5" fill="${(greenNames ? greenNames.includes(n) : green === grp) ? "#1e9e5a" : "#c0392b"}" stroke="#0f1a2a" stroke-width="1.5"/>`;
+    const [tx, ty, an] = labelAt[n]; o += `<text x="${tx}" y="${ty}" font-size="11" fill="#cbd5e1" text-anchor="${an}">${n[0].toUpperCase() + n.slice(1)}: ${q}</text>`;
   });
   return o + "</svg>";
 }
@@ -313,18 +329,11 @@ function drawWaitChart(series, total) {
 }
 function verdictText(fin) {
   const f = fin.fixed.mean_total_waiting, r = fin.rule.mean_total_waiting, d = fin.dqn ? fin.dqn.mean_total_waiting : null, pct = (a, b) => Math.round(Math.abs(a - b) / Math.max(b, 1e-9) * 100);
-  const FIX = CTRL_SHORT.fixed, DEN = CTRL_SHORT.rule, DQN = CTRL_SHORT.dqn;
-  const vs = (who, x, base, baseName) => x < base * 0.95 ? `${who} had <b>${pct(x, base)}% fewer vehicles waiting</b> than ${baseName} (${num(x)} vs ${num(base)}).`
-    : x > base * 1.05 ? `${who} had ${pct(x, base)}% more vehicles waiting than ${baseName} (${num(x)} vs ${num(base)}).` : `${who} and ${baseName} were about level (${num(x)} vs ${num(base)}).`;
-  const lines = [];
-  if (f < 0.5 && r < 0.5) lines.push("Traffic was so light that every timing kept vehicles moving; there is nothing to separate them.");
-  else {
-    lines.push(vs(DEN, r, f, FIX));
-    if (d !== null) lines.push(vs(DQN, d, f, FIX));
-  }
-  if (d !== null && !(f < 0.5 && r < 0.5)) lines.push(Math.abs(d - r) < Math.max(0.05 * r, 2) ? `${DQN} and ${DEN} were about level (${num(d)} vs ${num(r)}).`
-    : d < r ? `${DQN} had ${pct(d, r)}% fewer vehicles waiting than ${DEN} (${num(d)} vs ${num(r)}).` : `${DEN} did better here: ${DQN} had ${pct(d, r)}% more vehicles waiting (${num(d)} vs ${num(r)}).`);
-  return `<p>${lines.join("</p><p>")}</p><small>One run is a single sample. The next step repeats it many times on fresh random traffic to see if the difference is real.</small>`;
+  if (f < 0.5 && r < 0.5) return "<p><b>Light traffic:</b> every timing kept vehicles moving.</p>";
+  const say = (name, x) => `<b>${name}</b> ${x < f * 0.95 ? `${pct(x, f)}% fewer waiting` : x > f * 1.05 ? `${pct(x, f)}% more waiting` : "level"}`;
+  let s = `Against ${CTRL_SHORT.fixed}: ${say(CTRL_SHORT.rule, r)}${d !== null ? " · " + say(CTRL_SHORT.dqn, d) : ""}.`;
+  if (d !== null) s += Math.abs(d - r) < Math.max(0.05 * r, 2) ? ` The agent and Density Based are level.` : d < r ? ` The agent beat Density Based by ${pct(d, r)}%.` : ` Density Based beat the agent by ${pct(d, r)}%.`;
+  return `<p>${s}</p><small>One run can be lucky. Next: test it 30 times.</small>`;
 }
 async function ensureScenario() {
   if (state.scenarioId && !state.dirty) return state.scenarioId;
@@ -352,7 +361,7 @@ async function startCompare() {
         $('[data-m="waiting"]', card).textContent = ev.waiting; $('[data-m="arrived"]', card).textContent = ev.arrived; $('[data-m="switches"]', card).textContent = ev.switches;
       }
     });
-    drawWaitChart(series, total);
+    drawWaitChart(series, total); updateHeroes(series);
     const t = Math.max(0, ...Object.values(last).map((e) => e.t || 0));
     $("#runstatus").textContent = r.done ? "Finished" : `Simulated time ${Math.round(t / 60)} of ${Math.round(total / 60)} min`;
     if (r.failed) { clearInterval(state.poll); $("#runstatus").textContent = ""; toast("The simulation could not run: " + r.failed.split("\n").pop(), 9000); }
@@ -398,7 +407,7 @@ function bindCompare() {
 function barChart(evidence, recommended) {
   const label = (c) => CTRL_SHORT[c];
   const color = (c) => (c === "fixed" ? "#8a8985" : c === "rule" ? "#eb6834" : "#2a78d6");
-  const top = Math.max(...evidence.map((e) => e.mean_waiting + (e.ci95 || 0))) * 1.1 || 1, left = 170, width = 520, row = 40, H = evidence.length * row + 30;
+  const top = Math.max(...evidence.map((e) => e.mean_waiting + (e.ci95 || 0))) * 1.1 || 1, left = 220, width = 480, row = 40, H = evidence.length * row + 30;
   const x = (v) => left + width * v / top;
   let o = `<svg viewBox="0 0 ${left + width + 60} ${H}" width="100%" role="img" aria-label="Mean vehicles waiting with 95% confidence interval">`;
   evidence.forEach((e, i) => {
@@ -415,10 +424,10 @@ function baselineLine(b, evidence) {
   if (!b) return "";
   const who = b.given_by_client ? "the fixed plan set on the traffic page" : "a standard 40 s timer (you did not enter a plan, so this is an assumption)";
   const lo = Math.min(...b.red_seconds), hi = Math.max(...b.red_seconds), wait = (c) => { const e = (evidence || []).find((x) => x.controller === c); return e ? `${num(e.wait_per_vehicle_s)} s` : "—"; };
-  const rows = [["fixed", `green ${b.green_seconds.join(" / ")} s, cycle ${b.cycle_seconds} s (${who}). Each road waits <b>${lo === hi ? lo : lo + " to " + hi} s</b> on red, every cycle.`],
-    ["rule", "green times change with the traffic, so a red wait has no fixed range."],
-    ...((evidence || []).some((e) => e.controller === "dqn") ? [["dqn", "green times change with the traffic, so a red wait has no fixed range."]] : [])];
-  return `<ul class="compared">${rows.map(([c, text]) => `<li><span class="swatch" style="background:${CONTROLLERS.find((x) => x.key === c).color}"></span><span><b>${CTRL_NAME[c]}:</b> ${text} A vehicle waited <b>${wait(c)}</b> on average.</span></li>`).join("")}</ul>`;
+  const rows = [["fixed", `green ${b.green_seconds.join(" / ")} s, cycle ${b.cycle_seconds} s . Each road waits <b>${lo === hi ? lo : lo + " to " + hi} s</b> on red.`],
+    ["rule", "red wait varies with the traffic."],
+    ...((evidence || []).some((e) => e.controller === "dqn") ? [["dqn", "red wait varies with the traffic."]] : [])];
+  return `<ul class="compared">${rows.map(([c, text]) => `<li><span class="swatch" style="background:${CONTROLLERS.find((x) => x.key === c).color}"></span><span><b>${CTRL_NAME[c]}:</b> ${text} Average wait <b>${wait(c)}</b>.</span></li>`).join("")}</ul>`;
 }
 function renderResult(r) {
   const a = r.advice, ctrl = (c) => CTRL_NAME[c];
@@ -426,16 +435,14 @@ function renderResult(r) {
   const settings = Object.entries(a.settings).filter(([k]) => k !== "controller").map(([k, v]) => `<tr><td>${k.replace(/_/g, " ").replace(/^./, (s) => s.toUpperCase())}</td><td>${v}</td></tr>`).join("");
   const root = $("#evalresult");
   root.innerHTML = `<div class="result">
-    <div class="card headline"><div class="big"></div><span class="tag"></span><ul></ul></div>
+    <div class="card headline"><div class="big"></div><span class="tag"></span><details class="fold"><summary>Why</summary><ul></ul></details></div>
     <div class="card"><h3>What happened</h3>${baselineLine(a.baseline, a.evidence)}${barChart(a.evidence, a.recommended)}
-      <div style="overflow-x:auto"><table><tr><th>Timing</th><th class="n">Vehicles waiting</th><th class="n">Change vs current</th><th class="n">Chance it is luck</th><th class="n">Wait per vehicle (s)</th><th class="n">Vehicles per hour</th><th>Result</th></tr>${rows}</table></div>
-      <p class="hint" style="margin-top:8px">"Better" means the difference is unlikely to be luck (chance below 0.05) and big enough to matter (at least 5% and 2 vehicles waiting).</p></div>
-    <div class="cols"><div class="card"><h3>What to set at the junction</h3><p><b></b></p><table class="kv">${settings}</table></div>
-      <div class="card"><h3>Limits of this result</h3><ul class="list" id="caveats"></ul></div></div>
+      <div style="overflow-x:auto"><table><tr><th>Timing</th><th class="n">Vehicles waiting</th><th class="n">Change vs fixed</th><th class="n">Chance it is luck</th><th class="n">Wait per vehicle (s)</th><th class="n">Vehicles per hour</th><th>Result</th></tr>${rows}</table></div>
+      <p class="hint" style="margin-top:8px">Better = unlikely to be luck (below 0.05) and at least 5%.</p></div>
+    <details class="card fold"><summary>Limits of this result</summary><ul class="list" id="caveats"></ul></details>
     <div class="linkrow"><a class="cta" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a>${isPairs() ? '<button class="ghost" id="toTrain">Train an agent on this traffic →</button>' : ""}</div></div>`;
   $(".headline .big", root).textContent = a.headline; $(".headline .tag", root).textContent = "How sure: " + a.confidence;
   a.reasons.forEach((t) => { const li = el("li"); li.textContent = t; $(".headline ul", root).append(li); });
-  $(".cols .card b", root).textContent = a.settings.controller;
   a.caveats.forEach((t) => { const li = el("li"); li.textContent = t; $("#caveats", root).append(li); });
   if ($("#toTrain", root)) $("#toTrain", root).addEventListener("click", () => goStep(4));
   root.hidden = false;
@@ -453,7 +460,7 @@ async function startEval() {
     if (r.state === "running") {
       $$("#chips .chip").forEach((c, i) => c.classList.toggle("on", i < r.finished));
       $("#evalbar").style.width = (r.finished / r.total) * 100 + "%";
-      $("#evaltext").textContent = `${r.finished} of ${r.total} controllers finished · ${r.episodes} runs each · ${Math.round((Date.now() - began) / 1000)} s elapsed. You can leave this page open.`;
+      $("#evaltext").textContent = `${r.finished} of ${r.total} done · ${Math.round((Date.now() - began) / 1000)} s`;
     } else {
       clearInterval(state.evalPoll); $("#evalprogress").hidden = true; $("#evalcfg").hidden = false;
       if (r.state === "done") renderResult(r); else toast("The evaluation failed: " + (r.message || "unknown error").split("\n").pop(), 9000);
@@ -463,7 +470,7 @@ async function startEval() {
 }
 function evalEstimate() {
   const min = Math.max(1, Math.round((5 + state.evalRuns * 3 * 1.6) / 60));   // measured: ~1.6 s per run per controller
-  $("#evaltime").textContent = `Takes about ${min} minute${min > 1 ? "s" : ""}. You can leave the page open.`;
+  $("#evaltime").textContent = `About ${min} minute${min > 1 ? "s" : ""}`;
 }
 function bindEval() {
   evalEstimate();
