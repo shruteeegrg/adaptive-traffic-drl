@@ -44,11 +44,13 @@ function toast(msg, ms = 4200) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), ms);
 }
 async function api(path, opts = {}) {
-  const init = { method: opts.method || (opts.body ? "POST" : "GET"), headers: {} };
-  if (opts.raw !== undefined) { init.method = "POST"; init.headers = { "Content-Type": "application/octet-stream", ...(opts.headers || {}) }; init.body = opts.raw; }
+  const init = { method: opts.method || (opts.body ? "POST" : "GET"), headers: { "X-Requested-With": "signal-studio" } };
+  if (opts.raw !== undefined) { init.method = "POST"; init.headers = { "X-Requested-With": "signal-studio", "Content-Type": "application/octet-stream", ...(opts.headers || {}) }; init.body = opts.raw; }
   else if (opts.body) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(opts.body); }
   const res = await fetch(path, init);
   let data = null; try { data = await res.json(); } catch (_) { /* not JSON */ }
+  if (!res.ok && data && data.signin && !path.startsWith("/api/auth/")) showGate("login");
+  if (!res.ok && data && data.must_change && !path.startsWith("/api/auth/")) showGate("password");
   if (!res.ok) { const e = new Error((data && (data.error || data.detail)) || res.statusText); e.status = res.status; throw e; }
   return data;
 }
@@ -102,6 +104,7 @@ function goStep(n) {
   if (n === 4) syncTrainUI();
   if (n === 1) startJunction(); else stopJunction();
   if (n === 5) initDay();
+  if (n === 7) loadAdmin().catch((x) => toast(x.message));
 }
 function unlock(n) { state.unlocked = Math.max(state.unlocked, n); $$("#substeps button").forEach((b) => { b.disabled = +b.dataset.step > state.unlocked; }); }
 $("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goStep(+b.dataset.nav); });
@@ -694,6 +697,7 @@ async function loadSavedPlans() {
     $(".muted", li).textContent = [pl.created, `${pl.parts} parts of the day`, pl.prepared_by && "by " + pl.prepared_by].filter(Boolean).join(" · ");
     $(".hint", li).textContent = pl.headline;
     $("button", li).setAttribute("aria-label", `Open the saved plan for ${pl.title}`);
+    if (pl.approval === "approved") $("b", li).insertAdjacentHTML("afterend", ' <span class="pill good">Approved</span>');
     if (k >= SAVED_SHOWN) li.hidden = true;
     $("#savedlist").append(li);
   });
@@ -742,6 +746,7 @@ function renderDay(r) {
   }).join("");
   const minGreen = a.min_green || 15;
   root.innerHTML = `<div class="page-actions"><button class="ghost" id="editDay">← Change the inputs</button><a class="ghost" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a></div>
+    <div class="card approval" id="approvalbox"></div>
     <div class="tabs" role="tablist" aria-label="Results"><button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="true">Recommendations</button><button role="tab" id="t-imp" aria-controls="p-imp" aria-selected="false" tabindex="-1">Did it work?</button></div>
     <div role="tabpanel" id="p-rec" aria-labelledby="t-rec">
       <p class="result-lead" id="resultlead"></p>
@@ -767,6 +772,7 @@ function renderDay(r) {
   $("#editDay").addEventListener("click", () => { planHash(""); loadSavedPlans(); root.hidden = true; $("#dayform").hidden = false; $("#step5 .page-header h1").textContent = "Plan the day"; $("#step5 .page-header p").textContent = "Traffic changes through the day, so one timing is rarely right all day. Answer a few questions and get a recommended timing for each part of the day."; paneTo(3); });
   const tabs = $$('[role=tab]', root), show = (k) => tabs.forEach((t, i) => { const on = i === k; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; $("#" + t.getAttribute("aria-controls")).hidden = !on; });
   tabs.forEach((t, i) => { t.addEventListener("click", () => show(i)); t.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const k = (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length; show(k); tabs[k].focus(); } }); });
+  state.approval = r.approval || null; renderApproval(state.approval);
   renderImpactForm($("#p-imp"), r, a);
   root.hidden = false; window.scrollTo({ top: 0 });
   $("#step5 .page-header h1").textContent = "Your recommendations"; $("#step5 .page-header p").textContent = "Tested on simulated traffic for each part of the day. Use the second tab to check, after you apply it, whether it worked.";
@@ -823,6 +829,94 @@ function renderImpact(panel, res) {
 }
 
 /* ───────────── start ───────────── */
+/* ───────────── sign-in, roles, approval ───────────── */
+const RANKS = ["viewer", "analyst", "engineer", "admin"];
+const can = (role) => !!(state.me && state.me.user && RANKS.indexOf(state.me.user.role) >= RANKS.indexOf(role));
+function showGate(mode) {
+  const f = $("#gateForm"), gate = $("#gate");
+  if (!gate.hidden && f.dataset.mode === mode) return;          // a late failed request must not wipe what the person is typing
+  const field = (n, label, type = "text", extra = "") => `<label>${label}<input name="${n}" type="${type}" ${extra}></label>`;
+  const forms = {
+    login: ["Sign in to Signal Studio", field("username", "User name", "text", 'autocomplete="username" required autocapitalize="none"') + field("password", "Password", "password", 'autocomplete="current-password" required'), "Sign in"],
+    setup: ["Turn on sign-in", `<p class="hint">This creates the first account, an admin. Everyone must then sign in, and approvals will show who gave them.</p>` + field("name", "Your full name", "text", "required maxlength=60") + field("username", "User name", "text", 'required autocapitalize="none" autocomplete="username" pattern="[a-z0-9][a-z0-9._-]{2,39}" title="3 to 40 characters: lower-case letters, digits, . _ -"') + field("password", "Password (at least 10 characters)", "password", 'required minlength=10 autocomplete="new-password"'), "Create admin account"],
+    password: [state.me && state.me.user && state.me.user.must_change ? "Choose your own password" : "Change your password", field("old", "Current password", "password", 'required autocomplete="current-password"') + field("new", "New password (at least 10 characters)", "password", 'required minlength=10 autocomplete="new-password"'), "Save password"],
+  }[mode];
+  f.innerHTML = `<h2 id="gateTitle">${forms[0]}</h2>${forms[1]}<div class="actions-row"><button class="cta" type="submit">${forms[2]}</button>${mode === "login" ? "" : '<button class="ghost" type="button" id="gateCancel">Cancel</button>'}</div><p class="field-error" role="alert" hidden></p>`;
+  f.dataset.mode = mode; gate.hidden = false;
+  const first = $("input", f); if (first) first.focus();
+  const cancel = $("#gateCancel"); if (cancel) cancel.onclick = () => { gate.hidden = true; };
+  if (mode === "password" && state.me && state.me.user && state.me.user.must_change) { const x = $("#gateCancel"); if (x) x.remove(); }
+}
+$("#gateForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget, v = Object.fromEntries(new FormData(f)), err = $(".field-error", f), mode = f.dataset.mode;
+  err.hidden = true;
+  try {
+    if (mode === "login") await api("/api/auth/login", { body: v });
+    else if (mode === "setup") await api("/api/auth/setup", { body: v });
+    else await api("/api/auth/password", { body: v });
+    if (mode !== "password") { location.reload(); return; }       // start afresh now that the person is known
+    $("#gate").hidden = true; await loadMe();
+  } catch (x) { err.hidden = false; err.textContent = "⚠ " + x.message; }
+});
+async function loadMe() {
+  try { state.me = await api("/api/auth/me"); } catch (_) { return; }
+  const { enabled, user } = state.me;
+  $("#account").hidden = !user; $("#opennote").hidden = enabled;
+  $("#adminBtn").hidden = !can("admin");
+  if (user) { $("#whoName").textContent = user.name; $("#whoRole").textContent = user.role; }
+  if ($("#approvalbox")) renderApproval(state.approval);
+  if (enabled && !user) showGate("login"); else if (user && user.must_change) { $("#gateForm").dataset.mode = ""; showGate("password"); }
+}
+$("#signOut").addEventListener("click", async () => { try { await api("/api/auth/logout", { method: "POST" }); } catch (_) {} location.hash = ""; location.reload(); });
+$("#pwBtn").addEventListener("click", () => showGate("password"));
+$("#turnOn").addEventListener("click", () => showGate("setup"));
+$("#adminBtn").addEventListener("click", () => goStep(7));
+
+async function loadAdmin() {
+  const [{ users, roles }, { activity }] = await Promise.all([api("/api/admin/users"), api("/api/admin/activity")]);
+  $("#newrole").innerHTML = RANKS.map((r) => `<option value="${r}" ${r === "analyst" ? "selected" : ""}>${r} — ${roles[r]}</option>`).join("");
+  const body = $("#usertable tbody"); body.innerHTML = "";
+  users.forEach((u) => {
+    const tr = el("tr", {}, `<td></td><td></td><td><select aria-label="Role for ${u.username}">${RANKS.map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select></td><td></td><td class="row-actions"><button class="ghost" data-act="toggle"></button><button class="ghost" data-act="reset">Reset password</button></td>`);
+    const tds = tr.querySelectorAll("td"); tds[0].textContent = u.name; tds[1].textContent = u.username;
+    tds[3].innerHTML = `<span class="pill ${u.disabled ? "bad" : "good"}">${u.disabled ? "switched off" : "on"}</span>`;
+    $("[data-act=toggle]", tr).textContent = u.disabled ? "Switch on" : "Switch off";
+    $("select", tr).addEventListener("change", async (e) => { try { await api(`/api/admin/users/${u.username}/role`, { body: { role: e.target.value } }); toast("Role changed."); loadAdmin(); } catch (x) { toast(x.message); loadAdmin(); } });
+    $("[data-act=toggle]", tr).addEventListener("click", async () => { try { await api(`/api/admin/users/${u.username}/disabled`, { body: { disabled: !u.disabled } }); loadAdmin(); } catch (x) { toast(x.message); } });
+    $("[data-act=reset]", tr).addEventListener("click", async () => {
+      const pw = prompt(`New temporary password for ${u.username} (at least 10 characters). They will have to change it.`);
+      if (!pw) return;
+      try { await api(`/api/admin/users/${u.username}/password`, { body: { password: pw } }); toast("Password reset."); loadAdmin(); } catch (x) { toast(x.message); }
+    });
+    body.append(tr);
+  });
+  const act = $("#activitytable tbody"); act.innerHTML = "";
+  activity.forEach((a) => { const tr = el("tr", {}, "<td></td><td></td><td></td><td></td>"); const t = tr.querySelectorAll("td"); t[0].textContent = a.at; t[1].textContent = a.who; t[2].textContent = a.action.replace(/_/g, " "); t[3].textContent = [a.target, a.note, a.role].filter(Boolean).join(" · "); act.append(tr); });
+}
+$("#adduser").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget, v = Object.fromEntries(new FormData(f)), err = $(".field-error", f), ok = $(".import-ok", f);
+  err.hidden = true; ok.textContent = "";
+  try { await api("/api/admin/users", { body: v }); ok.textContent = `Added ${v.username}. They will choose their own password when they first sign in.`; f.reset(); loadAdmin(); }
+  catch (x) { err.hidden = false; err.textContent = "⚠ " + x.message; }
+});
+
+/* approval of a finished plan: shown to everyone, given or withdrawn by an engineer or admin */
+function renderApproval(ap) {
+  const box = $("#approvalbox"); if (!box) return;
+  const signed = state.me && state.me.enabled;
+  const approved = ap && ap.status === "approved";
+  let html = approved ? `<p><span class="pill good">Approved</span> by <b></b> (${ap.role}) on ${ap.at}.${ap.note ? " Note: <i></i>" : ""}</p>`
+    : ap ? `<p><span class="pill warn">Approval withdrawn</span> by <b></b> on ${ap.at}.</p>` : `<p><span class="pill flat">Not approved yet</span> <span class="hint">An engineer approves a plan once they have reviewed it.</span></p>`;
+  if (!signed && !ap) html = `<p><span class="pill flat">Not approved yet</span> <span class="hint">Turn on sign-in so that an engineer can approve this plan under their own name.</span></p>`;
+  box.innerHTML = html + (can("engineer") ? `<div class="actions-row"><label class="grow">Note (optional)<input id="approvalNote" maxlength="300"></label><button class="cta" id="approveBtn">${approved ? "Approve again" : "Approve this plan"}</button>${approved ? '<button class="ghost" id="withdrawBtn">Withdraw approval</button>' : ""}</div>` : "");
+  if (ap && $("b", box)) { $("b", box).textContent = ap.name; const i = $("i", box); if (i) i.textContent = ap.note; }
+  const send = async (what) => { try { const r = await api(`/api/day/${state.dayId}/${what}`, { body: { note: $("#approvalNote").value } }); renderApproval(r.approval); } catch (x) { toast(x.message); } };
+  const a = $("#approveBtn"); if (a) a.addEventListener("click", () => send("approve"));
+  const w = $("#withdrawBtn"); if (w) w.addEventListener("click", () => send("withdraw"));
+}
+
 bindDay();
 bindTraffic(); bindCompare(); bindEval(); bindTrain(); buildTrio();
 loadAgents().catch((e) => toast("Could not load the agents: " + e.message));
@@ -843,9 +937,13 @@ function syncA11y() {
     if (!bar.getAttribute("aria-label")) bar.setAttribute("aria-label", h ? h.textContent : "Progress");
   });
   ["daytext", "evaltext", "trtext", "watchtext"].forEach((id) => { const e = document.getElementById(id); if (e) { e.setAttribute("aria-live", "polite"); e.setAttribute("role", "status"); } });
+  /* a table that scrolls sideways on a phone must be reachable and scrollable from the keyboard */
+  $$(".table-wrap").forEach((w) => { if (w.hasAttribute("tabindex")) return; const owner = w.closest(".card"); const h = owner && $("h3", owner);
+    w.setAttribute("tabindex", "0"); w.setAttribute("role", "region"); w.setAttribute("aria-label", (h ? h.textContent : "Table") + " (scrolls sideways)"); });
   $$("#substeps button[disabled]").forEach((b) => { b.title = "Finish the earlier step first"; });
   /* screens whose only headings are h1 then h3: read the h3 as a second-level heading */
   $$(".step").forEach((s) => { if (!$("h2", s)) $$("h3", s).forEach((h) => h.setAttribute("aria-level", "2")); });
 }
 new MutationObserver(syncA11y).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "disabled"] });
 syncA11y();
+loadMe();

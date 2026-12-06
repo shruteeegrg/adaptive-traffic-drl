@@ -9,6 +9,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the main content</a>
+<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gateTitle"><form class="card gate-card" id="gateForm"></form></div>
 <div class="app">
 <aside class="sidebar">
   <div class="brand">
@@ -27,6 +28,11 @@
     <button data-step="4" disabled><b>4</b> Train an agent <small>(optional)</small></button>
     <p class="hint" id="subnavhint">Each step unlocks when the one before it is done.</p>
   </div>
+  <div class="account" id="account" hidden>
+    <p class="account-who"><b id="whoName"></b> <span class="pill flat" id="whoRole"></span></p>
+    <div class="account-actions"><button class="ghost" id="adminBtn" hidden>People and activity</button><button class="ghost" id="pwBtn">Change password</button><button class="ghost" id="signOut">Sign out</button></div>
+  </div>
+  <div class="open-note" id="opennote" hidden><b>Sign-in is off.</b> Anyone who can open this page can use it, and approvals cannot be recorded. <button class="linkbtn" id="turnOn">Turn on sign-in</button></div>
   <p class="side-note">Advice from a simulation. An engineer should review it before anything changes at a junction. <a href="#how-we-tested" data-goto="6">How we tested this</a></p>
 </aside>
 
@@ -192,6 +198,24 @@
       <button class="ghost" id="cancelTrain">Cancel training</button>
     </div>
     <div id="trainresult" hidden></div>
+  </section>
+
+  <!-- 7 ─ people and activity (admin) -->
+  <section id="step7" class="step">
+    <header class="page-header"><h1>People and activity</h1><p>Who can sign in, what each person may do, and a record of sign-ins, plans and approvals.</p></header>
+    <div class="card"><h3>People</h3>
+      <div class="table-wrap"><table id="usertable"><thead><tr><th scope="col">Name</th><th scope="col">User name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <form class="card" id="adduser" autocomplete="off"><h3>Add a person</h3>
+      <div class="import-grid">
+        <label>Full name<input name="name" maxlength="60" required></label>
+        <label>User name<input name="username" maxlength="40" required pattern="[a-z0-9][a-z0-9._-]{2,39}" title="3 to 40 characters: lower-case letters, digits, . _ -"></label>
+        <label>Role<select name="role" id="newrole"></select></label>
+        <label>First password (they must change it)<input name="password" type="password" minlength="10" required autocomplete="new-password"></label>
+      </div>
+      <div class="actions-row"><button class="cta" type="submit">Add person</button><span class="field-error" role="alert" hidden></span><span class="import-ok" role="status"></span></div>
+    </form>
+    <div class="card"><h3>Recent activity</h3><div class="table-wrap"><table id="activitytable"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">About</th></tr></thead><tbody></tbody></table></div></div>
   </section>
 
   <!-- 6 ─ how we tested this -->

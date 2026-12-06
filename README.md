@@ -66,6 +66,18 @@ episodes on seeds nobody trained or tuned on; the full table with every trained 
 Limits: one junction, one lane per road, two signal layouts (opposite roads together, or one road at a time as at most Kathmandu junctions; see `docs/results_four_phase.md`; learned agents exist for the first only; no pedestrians); the vehicle mix (62% motorcycles, 22% cars, 8% buses, 8% light goods)
 is an assumption to be checked against its source; motorcycles queue in single file; the density rule's results in `docs/results_final.md` use settings tuned on cars-only traffic; for mixed client traffic the rule is re-tuned (`min=5, max=40, ratio=1.5, gap=1`).
 
+## Sign-in, roles and approval
+
+By default Signal Studio runs open (no sign-in) and says so on screen. Creating the first account turns sign-in on:
+
+```bash
+traffic-drl users add asha --role admin --display-name "Asha Admin"   # asks for a password; sign-in is now ON
+traffic-drl users list | role | disable | enable | reset-password | activity
+TRAFFIC_DRL_AUTH=required traffic-drl serve                           # refuse to start with no accounts
+```
+
+Roles, each able to do what the one before can: **viewer** (read plans and reports), **analyst** (run plans, import spreadsheets, check results, train), **engineer** (approve or withdraw approval of a plan; the approver's name, role, time and note are printed at the top of the report), **admin** (manage people, read the activity log). Passwords are scrypt-hashed, sessions are server-side with an HttpOnly SameSite=Strict cookie (8 h, 2 h idle), five wrong passwords lock a name for five minutes, and every sign-in, plan, approval and account change is written to `projects/auth/audit.jsonl`. This is built for a single-server, on-premises setup; it has no single sign-on, and it should sit behind HTTPS if exposed beyond one computer.
+
 ## Repository structure
 
 ```
