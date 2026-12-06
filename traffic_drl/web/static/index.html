@@ -60,23 +60,33 @@
     <button data-step="4" disabled><b>4</b> Train</button>
   </nav>
   <!-- 0 ─ home -->
-  <section id="step0" class="step show">
-    <header class="page-header">
-      <h1>Watch traffic lights learn</h1>
-      <p>Pick a scenario. Three timings handle the same traffic.</p>
-    </header>
-    <div class="scenario-grid" id="scenarios"></div>
-    <ul class="legend-row" aria-label="The three timings">
-      <li><i style="background:#8a8985"></i><b>Fixed Timer</b><span>Same greens all day</span></li>
-      <li><i style="background:#eb6834"></i><b>Density Based</b><span>Green goes where vehicles wait</span></li>
-      <li><i style="background:#2a78d6"></i><b>Deep Q-Learning Agent</b><span>Learned by practising</span></li>
-    </ul>
-    <p class="foot-note">Simulation only · assumed traffic · one lane per road · no pedestrians. <a href="#how-we-tested" data-goto="6">Details</a></p>
+  <section id="step0" class="step show landing">
+    <div class="hero-land">
+      <div class="hero-copy">
+        <span class="eyebrow">Signal Studio</span>
+        <h1>Traffic lights that learn.</h1>
+        <p class="hero-lead">Signal Studio is a computer simulation of one busy four-way junction. It runs the same traffic through three ways of timing the lights and shows which one makes vehicles wait least.</p>
+        <div class="hero-actions"><button class="cta" id="chooseLive">Open the live demo <span aria-hidden="true">→</span></button></div>
+        <ul class="legend-row" aria-label="The three timings">
+          <li><i style="background:#8a8985"></i><b>Fixed Timer</b><span>Same greens all day</span></li>
+          <li><i style="background:#eb6834"></i><b>Density Based</b><span>Green goes where vehicles wait</span></li>
+          <li><i style="background:#2a78d6"></i><b>Deep Q-Learning Agent</b><span>Learned by practising</span></li>
+        </ul>
+      </div>
+      <div class="hero-stage"><canvas id="heroJ" width="560" height="560" role="img" aria-label="Animation of vehicles queuing at a junction while the traffic lights change"></canvas></div>
+    </div>
+    <ol class="steps3">
+      <li><b>Pick a scenario</b><span>Morning rush, tidal swing, near capacity and more.</span></li>
+      <li><b>Watch three timings</b><span>Same vehicles, same minute. Only the lights differ.</span></li>
+      <li><b>See which is better</b><span>A 30-run test says whether the gap is real or luck.</span></li>
+    </ol>
+    <p class="foot-note">Simulation only · assumed traffic · one lane per road · no pedestrians · not yet checked against real counts. <a href="#how-we-tested" data-goto="6">Details</a></p>
   </section>
 
   <section id="step1" class="step">
-    <div class="intro"><h1>Traffic</h1></div>
-    <div class="presets" id="presets" role="group" aria-label="Starting points"></div>
+    <div class="intro"><h1>Choose a scenario</h1></div>
+    <div class="presets" id="presets" role="group" aria-label="Scenario"></div>
+    <p class="agentchip" id="agentchip"></p>
     <div class="builder">
       <div class="card stage">
         <div class="junction" id="junction">
