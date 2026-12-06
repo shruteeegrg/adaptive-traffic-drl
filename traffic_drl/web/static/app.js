@@ -104,7 +104,7 @@ const num = (v, d = 1) => Number(v).toFixed(d);
 
 /* ───────────── navigation ───────────── */
 /* landing-page junction: vehicles queue at red and move on green; the lamps follow a fixed cycle (illustration only) */
-const HERO = { raf: 0, last: 0, cars: [], clock: 0, spawn: { north: 0, south: 0, east: 0, west: 0 } };
+const HERO = { raf: 0, last: 0, n: 0, cars: [], clock: 0, spawn: { north: 0, south: 0, east: 0, west: 0 } };
 function heroPhase(clock) {
   const cycle = 16, x = clock % cycle;
   if (x < 6) return { ns: "green", ew: "red" };
@@ -165,24 +165,49 @@ function startHero() {
         const last = HERO.cars.filter((v) => v.a === a && v.phase === "in").reduce((m, v) => Math.max(m, v.d), -1e9);
         if (last < S / 2 - 40) {
           const r = Math.random(), route = r < 0.8 ? "straight" : r < 0.9 ? "left" : "right";
-          HERO.cars.push({ a, d: S / 2 + 20, phase: "in", route, t: TYPES[Math.random() < 0.62 ? 0 : Math.random() < 0.6 ? 1 : Math.random() < 0.5 ? 2 : 3] });
+          HERO.cars.push({ id: ++HERO.n, a, d: S / 2 + 20, phase: "in", route, t: TYPES[Math.random() < 0.62 ? 0 : Math.random() < 0.6 ? 1 : Math.random() < 0.5 ? 2 : 3] });
           HERO.spawn[a] = 0.9 + Math.random() * 1.8;
         } else HERO.spawn[a] = 0.4;
       }
     });
+    /* nothing may overlap. A car that has passed the stop line never stops again, so it can be predicted.
+       A car at the line goes only if, driving on at full speed, it stays clear of every car already in the junction
+       (a left turn therefore waits for a gap in the oncoming traffic, like a real permissive turn). */
+    const advance = (c, dt) => {
+      if (c.phase === "arc") { c.s += SPEED * dt / c.k.len; if (c.s >= 1) { c.phase = "out"; c.e = 0; } }
+      else if (c.phase === "out") c.e += SPEED * dt;
+      else { c.d -= SPEED * dt; if (c.route !== "straight" && c.d <= rw) { c.phase = "arc"; c.s = 0; c.k = c.k || curve(c); } }
+    };
+    const pts = (c) => { const [x, y, ang] = place(c), cs = Math.cos(ang), sn = Math.sin(ang), h = Math.max(c.t.len * 0.65 - 6, 5); return [[x + cs * h, y + sn * h], [x, y], [x - cs * h, y - sn * h]]; };
+    const clearToGo = (v) => {
+      const mine = { ...v }, others = HERO.cars.filter((w) => w !== v && (w.phase !== "in" || w.d <= stop)).map((w) => ({ ...w }));
+      if (!others.length) return true;
+      for (let t = 0; t < 2.6; t += 0.1) {
+        advance(mine, 0.1); if (mine.phase === "out" && mine.e > rw + 20) break;
+        const pm = pts(mine);
+        for (const o of others) {
+          advance(o, 0.1); const po = pts(o);
+          if (pm.some((p) => po.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 17))) return false;
+        }
+      }
+      return true;
+    };
     HERO.cars.forEach((v) => {
       if (v.phase === "arc") { v.k = v.k || curve(v); v.s += SPEED * dt / v.k.len; if (v.s >= 1) { v.phase = "out"; v.e = 0; } return; }
       if (v.phase === "out") { v.e += SPEED * dt; return; }
       const green = (v.a === "north" || v.a === "south" ? ph.ns : ph.ew) === "green";
-      const ahead = HERO.cars.filter((w) => w.a === v.a && w.phase === "in" && w.d < v.d).reduce((m, w) => Math.max(m, w.d), -1e9), gap = 34;
+      const lead = HERO.cars.filter((w) => w.a === v.a && w.phase === "in" && w.d < v.d).reduce((m, w) => (!m || w.d > m.d ? w : m), null);
       let sp = SPEED;
-      if (ahead > -1e8 && v.d - SPEED * dt < ahead + gap) sp = 0;
-      if (!green && v.d > stop && v.d - SPEED * dt <= stop) sp = 0;
+      if (lead && v.d - SPEED * dt < lead.d + (v.t.len + lead.t.len) * 0.65 + 9) sp = 0;
+      const crossing = v.d > stop && v.d - SPEED * dt <= stop;
+      if (!green && crossing) sp = 0;
+      if (sp && crossing && !clearToGo(v)) sp = 0;
       v.d -= sp * dt;
       if (v.route !== "straight" && v.d <= rw) { v.phase = "arc"; v.s = 0; v.k = curve(v); }
     });
     HERO.cars = HERO.cars.filter((v) => (v.phase === "in" ? v.d > -S / 2 - 40 : v.phase === "out" ? v.e < S / 2 - rw + 40 : true));
   };
+  HERO.place = place;
   for (let i = 0; i < 400; i++) step(0.05);
   draw();
   if (still) return;
