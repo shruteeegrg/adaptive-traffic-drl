@@ -200,6 +200,11 @@ function applyTheme(day) {
 }
 $$(".theme-toggle").forEach((b) => b.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme !== "day")));
 applyTheme(document.documentElement.dataset.theme === "day");
+function scenarioLine() {
+  const r = state.t.rates, p = state.preset === null ? null : PRESETS[state.preset];
+  const rates = ["north", "east", "south", "west"].map((k) => `${cap(k)} ${r[k]}`).join(" · ");
+  return { name: p ? p.name : "Custom traffic", detail: `${rates} vehicles/hour${state.t.swap ? " · busy roads swap halfway" : ""}` };
+}
 function goStep(n) {
   $$(".step").forEach((s) => s.classList.toggle("show", s.id === "step" + n));
   const demo = n >= 1 && n <= 4;
@@ -208,6 +213,8 @@ function goStep(n) {
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   $("#substeps").hidden = !demo;
+  const chip = $("#scnchip"); chip.hidden = !(n >= 2 && n <= 4);
+  if (!chip.hidden) { const s = scenarioLine(); chip.innerHTML = `<span>Scenario</span><b></b><em></em>`; $("b", chip).textContent = s.name; $("em", chip).textContent = s.detail; }
   $$("#substeps button").forEach((b) => {
     const k = +b.dataset.step;
     b.classList.toggle("on", k === n); b.disabled = k > state.unlocked;
@@ -548,7 +555,7 @@ function renderResult(r) {
       <div style="overflow-x:auto"><table><tr><th>Timing</th><th class="n">Vehicles waiting</th><th class="n">Change vs fixed</th><th class="n">Chance it is luck</th><th class="n">Wait per vehicle (s)</th><th class="n">Vehicles per hour</th><th>Result</th></tr>${rows}</table></div>
       <p class="hint" style="margin-top:8px">Better = unlikely to be luck (below 0.05) and at least 5%.</p></div>
     <details class="card fold"><summary>Limits of this result</summary><ul class="list" id="caveats"></ul></details>
-    <div class="linkrow"><a class="cta" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a>${isPairs() ? '<button class="ghost" id="toTrain">Train an agent on this traffic →</button>' : ""}</div></div>`;
+    <div class="linkrow"><a class="cta" href="${r.report_url}" target="_blank" rel="noopener">Open the full report</a>${isPairs() ? '<button class="ghost" id="toTrain">Optional: train your own agent →</button>' : ""}</div></div>`;
   $(".headline .big", root).textContent = a.headline; $(".headline .tag", root).textContent = "How sure: " + a.confidence;
   a.reasons.forEach((t) => { const li = el("li"); li.textContent = t; $(".headline ul", root).append(li); });
   a.caveats.forEach((t) => { const li = el("li"); li.textContent = t; $("#caveats", root).append(li); });
