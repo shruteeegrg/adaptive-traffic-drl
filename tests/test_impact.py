@@ -153,3 +153,31 @@ def test_headline_names_different_traffic_when_that_is_why_nothing_was_judged():
     res = impact.assess(advice, {"periods": [obs]})
     assert res["periods"][0]["outcome"] == "different_traffic"
     assert "not like the traffic in the plan" in res["headline"]
+
+
+def test_cli_impact_reads_a_spreadsheet_of_counts(tmp_path, capsys):
+    import json
+
+    from traffic_drl import cli
+
+    advice = {"name": "d", "periods": [_period("Peak")]}
+    (tmp_path / "advice.json").write_text(json.dumps(advice))
+    rows = ["part of the day,before,after"] + [f"Peak,{b},{a}" for b, a in zip([14, 12, 15, 13, 16, 14], [7, 6, 8, 7, 7, 6])]
+    (tmp_path / "counts.csv").write_text("\n".join(rows) + "\n")
+    code = cli.main(["impact", "--advice", str(tmp_path / "advice.json"), "--observed", str(tmp_path / "counts.csv"), "--out", str(tmp_path / "r.html")])
+    assert code == 0 and "as predicted" in capsys.readouterr().out
+    (tmp_path / "bad.csv").write_text("part of the day,before,after\nPeak,x,1\n")
+    assert cli.main(["impact", "--advice", str(tmp_path / "advice.json"), "--observed", str(tmp_path / "bad.csv"), "--out", str(tmp_path / "r2.html")]) == 2
+    assert "not a number" in capsys.readouterr().err
+
+
+def test_cli_import_traffic_writes_a_spec_that_advise_day_can_read(tmp_path, capsys):
+    import yaml
+
+    from traffic_drl import cli, intake
+
+    (tmp_path / "t.csv").write_text("part of the day,hours,east,north,west,south\nNight,22:00-06:00,40,60,40,60\nPeak,07:00-10:00,200,400,200,400\n")
+    assert cli.main(["import-traffic", "--table", str(tmp_path / "t.csv"), "--name", "kt", "--out", str(tmp_path / "spec.yaml")]) == 0
+    spec = yaml.safe_load((tmp_path / "spec.yaml").read_text())
+    assert spec["name"] == "kt" and len(spec["day"]) == 2 and intake.build_day(spec, tmp_path / "built")["periods"][0]["weight_hours"] == 8
+    assert cli.main(["import-traffic", "--table", str(tmp_path / "t.csv"), "--name", "bad name", "--out", str(tmp_path / "x.yaml")]) == 2

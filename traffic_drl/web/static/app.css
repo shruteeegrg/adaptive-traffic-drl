@@ -448,3 +448,14 @@ main:focus { outline: none; }
   .daytable input[type=number] { min-width: 4rem; }
   label:has(> input[type=checkbox]) { min-height: 44px; display: inline-flex; align-items: center; gap: var(--space-2); }
 }
+
+/* import from a spreadsheet */
+.import { margin: var(--space-3) 0; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+.import summary { cursor: pointer; padding: var(--space-3) var(--space-4); font-weight: var(--font-semibold); font-size: var(--text-sm); border-radius: var(--radius-md); }
+.import summary:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }
+.import-body { padding: 0 var(--space-4) var(--space-4); display: grid; gap: var(--space-3); }
+.import-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-3); }
+.import-grid label { display: grid; gap: var(--space-1); font-size: var(--text-sm); font-weight: var(--font-medium); }
+.import-grid textarea { font: inherit; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); resize: vertical; }
+.import-ok { color: var(--color-primary-800); font-size: var(--text-sm); }
+.import a { color: var(--color-primary-700); text-decoration: underline; text-underline-offset: 2px; }

@@ -52,6 +52,7 @@ VTYPES = {
 }
 MIXED = {"motorcycle": 0.62, "car": 0.22, "bus": 0.08, "goods": 0.08}   # the Kathmandu-style assumption used elsewhere
 SATURATION_FLOW = 1800.0   # veh/h of green for one lane of cars: the usual planning figure (an assumption)
+MAX_RATE_PER_APPROACH = 1500.0   # what the web form accepts per road (a single lane cannot carry more)
 MAX_DEMAND = 3000.0        # veh/h per approach; above this a typo is more likely than a real single-lane road
 
 

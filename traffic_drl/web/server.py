@@ -26,8 +26,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import yaml
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -332,6 +332,47 @@ def create_app() -> FastAPI:
         """A day plan that finished (this run of the server or an earlier one): its advice, else None."""
         path = tj.workspace() / "web" / "days" / did / "out" / "day_advice.json"
         return with_effective_rule(json.loads(path.read_text())) if path.exists() else None
+
+    # ------------------------------------------------------------------ spreadsheets
+    async def read_upload(request: Request) -> list:
+        from traffic_drl import tabular
+
+        data = await request.body()
+        try:
+            return tabular.read_table(data, request.headers.get("x-filename", ""))
+        except tabular.TableError as e:
+            raise HTTPException(422, str(e))
+
+    @app.post("/api/import/traffic")
+    async def import_traffic(request: Request):
+        """Traffic per part of the day from an uploaded or pasted sheet; the page fills its table from the answer."""
+        from traffic_drl import tabular
+
+        rows = await read_upload(request)
+        try:
+            return {"periods": tabular.parse_traffic(rows, max_rate=intake.MAX_RATE_PER_APPROACH)}
+        except tabular.TableError as e:
+            return JSONResponse({"error": str(e)}, status_code=422)
+
+    @app.post("/api/import/counts")
+    async def import_counts(request: Request):
+        """Before/after counts per part of the day from an uploaded or pasted sheet."""
+        from traffic_drl import tabular
+
+        rows = await read_upload(request)
+        try:
+            return {"parts": tabular.parse_counts(rows)}
+        except tabular.TableError as e:
+            return JSONResponse({"error": str(e)}, status_code=422)
+
+    @app.get("/api/templates/{name}")
+    def template(name: str):
+        from traffic_drl import tabular
+
+        text = {"traffic.csv": tabular.TRAFFIC_TEMPLATE, "counts.csv": tabular.COUNTS_TEMPLATE}.get(name)
+        if text is None:
+            raise HTTPException(404, "no such template")
+        return Response(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     @app.get("/api/days")
     def day_list():

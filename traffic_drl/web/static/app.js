@@ -45,11 +45,35 @@ function toast(msg, ms = 4200) {
 }
 async function api(path, opts = {}) {
   const init = { method: opts.method || (opts.body ? "POST" : "GET"), headers: {} };
-  if (opts.body) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(opts.body); }
+  if (opts.raw !== undefined) { init.method = "POST"; init.headers = { "Content-Type": "application/octet-stream", ...(opts.headers || {}) }; init.body = opts.raw; }
+  else if (opts.body) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(opts.body); }
   const res = await fetch(path, init);
   let data = null; try { data = await res.json(); } catch (_) { /* not JSON */ }
   if (!res.ok) { const e = new Error((data && (data.error || data.detail)) || res.statusText); e.status = res.status; throw e; }
   return data;
+}
+/* "Import from a spreadsheet": a file (.xlsx, .csv) or cells pasted from Excel are sent to the server, which reads them
+   strictly and answers with the rows or a message naming the line to fix. `onData(answer)` puts the rows into the page. */
+function importPanel({ id, endpoint, template, what, onData }) {
+  const box = el("details", { className: "import", id }, `<summary>Import ${what} from a spreadsheet</summary>
+    <div class="import-body">
+      <p class="hint">Use an Excel (.xlsx) or CSV file, or paste the cells you copied from Excel. <a href="${template}" download>Download a template</a> (it holds example numbers: replace them with your own).</p>
+      <div class="import-grid"><label>File<input type="file" accept=".xlsx,.csv,.tsv,text/csv"></label>
+      <label>Or paste the cells<textarea rows="4" spellcheck="false" placeholder="Copy the cells in Excel, then paste here"></textarea></label></div>
+      <div class="actions-row"><button class="ghost" data-go>Fill in from the spreadsheet</button><span class="field-error" role="alert" hidden></span><span class="import-ok" role="status"></span></div>
+    </div>`);
+  const err = $(".field-error", box), ok = $(".import-ok", box), file = $("input[type=file]", box), area = $("textarea", box);
+  const fail = (m) => { err.hidden = !m; err.textContent = m ? "⚠ " + m : ""; ok.textContent = ""; };
+  $("[data-go]", box).addEventListener("click", async () => {
+    fail("");
+    const f = file.files[0];
+    if (!f && !area.value.trim()) { fail("Choose a file, or paste the cells first."); return; }
+    try {
+      const answer = await api(endpoint, f ? { raw: await f.arrayBuffer(), headers: { "X-Filename": f.name } } : { raw: area.value });
+      ok.textContent = onData(answer); file.value = ""; area.value = "";
+    } catch (e) { fail(e.message); }
+  });
+  return box;
 }
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const store = {
@@ -595,6 +619,9 @@ function dayEstimate() {
   $("#daytime").textContent = `About ${min} minute${min > 1 ? "s" : ""} for ${n} parts of the day. Each option is tested many times on different random traffic, so the answer is not down to luck. You can leave the page open.`;
 }
 function bindDay() {
+  { const card = $("#daytable").closest(".card"), head = card.querySelector(".card-head") || card.firstElementChild;
+    head.insertAdjacentElement("afterend", importPanel({ id: "importTraffic", endpoint: "/api/import/traffic", template: "/api/templates/traffic.csv", what: "traffic",
+      onData: (a) => { state.day = a.periods.map((p) => ({ label: p.label, hours: p.hours, rates: p.rates })); renderDayRows(); return `Filled in ${state.day.length} parts of the day. Check the numbers in the table.`; } })); }
   $("#choosePlan").addEventListener("click", () => goStep(5));
   $("#chooseLive").addEventListener("click", () => goStep(1));
   $("#goDay").addEventListener("click", () => goStep(5));
@@ -751,6 +778,21 @@ function renderImpactForm(panel, r, a) {
       <div class="actions-row"><button class="cta" id="checkImpact">Check against the prediction</button><span class="field-error" id="impacterr" role="alert"></span></div></div>
     <div id="impactresult" hidden></div>`;
   let applied = "without_detectors";
+  const imported = {};                                       // counts read from a spreadsheet, kept when the table is redrawn
+  const norm = (s) => String(s).trim().toLowerCase();
+  const putImported = () => $$("#impacttable tbody tr[data-label]", panel).forEach((tr) => {
+    const c = imported[norm(tr.dataset.label)]; if (!c) return;
+    $('[data-l="before"]', tr).value = c.before.join(", "); $('[data-l="after"]', tr).value = c.after.join(", "); $('[data-l="total"]', tr).value = c.vph_after || "";
+  });
+  $("#impacttable", panel).closest(".card").insertBefore(importPanel({ id: "importCounts", endpoint: "/api/import/counts", template: "/api/templates/counts.csv", what: "counts",
+    onData: (a) => {
+      Object.keys(imported).forEach((k) => delete imported[k]);
+      Object.entries(a.parts).forEach(([k, v]) => { imported[norm(k)] = v; });
+      putImported();
+      const known = new Set($$("#impacttable tbody tr[data-label]", panel).map((tr) => norm(tr.dataset.label)));
+      const skipped = Object.keys(a.parts).filter((k) => !known.has(norm(k)));
+      return `Filled in counts for ${Object.keys(a.parts).length - skipped.length} parts of the day.` + (skipped.length ? ` Not used (no such part of the day to check): ${skipped.join(", ")}.` : "");
+    } }), $("#impacttable", panel).closest(".table-wrap"));
   const fill = () => {
     const body = $("#impacttable tbody", panel); body.innerHTML = "";
     a.periods.filter((p) => p[applied].choice !== "current").forEach((p) => {
@@ -759,6 +801,7 @@ function renderImpactForm(panel, r, a) {
       $(".cell-title", tr).textContent = p.label; $("small", tr).textContent = `predicted ${lessText(p[applied].change_pct)} waiting`; tr.dataset.label = p.label;
       body.append(tr);
     });
+    putImported();
     if (!body.children.length) body.innerHTML = `<tr><td colspan="4"><div class="empty"><h3>Nothing to check here</h3><p>The plan says to keep today's timing in every part of the day.</p></div></td></tr>`;
   };
   fill();

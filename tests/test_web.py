@@ -240,3 +240,16 @@ def test_day_plan_rejects_impossible_hours_and_out_of_range_traffic(client, monk
 
 def test_saved_plan_list_is_empty_at_first(client):
     assert client.get("/api/days").json() == {"plans": []}
+
+
+def test_spreadsheet_import_endpoints_and_templates(client):
+    csv_text = b"part of the day,hours,east,north,west,south\nNight,22:00-06:00,40,60,40,60\nPeak,07:00-10:00,200,400,200,400\n"
+    r = client.post("/api/import/traffic", content=csv_text, headers={"x-filename": "traffic.csv"})
+    assert r.status_code == 200 and [p["label"] for p in r.json()["periods"]] == ["Night", "Peak"]
+    bad = client.post("/api/import/traffic", content=b"part,east,north,west,south\nA,1,x,3,4\n")
+    assert bad.status_code == 422 and "line 2, north" in bad.json()["error"]
+    assert client.post("/api/import/traffic", content=b"PK\x03\x04junk", headers={"x-filename": "a.xlsx"}).status_code == 422
+    counts = client.post("/api/import/counts", content=b"part of the day,before,after\nPeak,14,6\nPeak,11,8\n").json()
+    assert counts["parts"]["Peak"]["before"] == [14, 11]
+    assert client.get("/api/templates/traffic.csv").text.startswith("part of the day,hours,east")
+    assert client.get("/api/templates/counts.csv").status_code == 200 and client.get("/api/templates/x.csv").status_code == 404
