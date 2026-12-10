@@ -1,6 +1,6 @@
 # Adaptive Traffic Signal Control System using Deep Reinforcement Learning
 
-Final Year Project (CIS013-3) — University of Bedfordshire
+Final Year Project (CIS017-3) — University of Bedfordshire
 Student: Shruti Gurung (2337686) · Supervisor: Pawan KC
 
 ## Overview
@@ -101,7 +101,8 @@ scripts/               pool generators, tuning, generalist training/exam, result
 results/               raw experiment outputs, see results/README.md
   comparisons/ sweeps/ training/ tuning/
 figures/               figures used in the report (report/) and early training curves
-docs/                  reports, result tables, architecture, project/ (proposal, deliverables, workflow)
+docs/                  final report (PDF), result tables, architecture, diagrams, project/ (proposal, deliverables, workflow)
+poster/                the A1 expo poster (PDF)
 logs/                  weekly logs, one file per week
 tests/                 unit and integration tests
 projects/  runs/       local working folders (client jobs, training runs); gitignored
@@ -160,7 +161,7 @@ traffic-drl env-check --config configs/intersection.yaml
 ## Status
 
 All implementation, experiments and the results table are complete (`docs/results_final.md`). The weekly logs in `logs/` record
-what was tried in order, including the dead ends. Remaining work is the written report and the demo.
+what was tried in order, including the dead ends. The final report is `docs/Final_Report_Shruti_Gurung.pdf` and the expo poster is `poster/poster_A1.pdf`.
 
 Reproduce the headline numbers: `python scripts/build_results.py` rebuilds the table and figure from the saved
 `results_compare_*` folders; `traffic-drl compare` (above) regenerates any single cell on a machine with SUMO.
