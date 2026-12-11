@@ -50,6 +50,13 @@ It writes `day_advice.json` and `report.html`. Checked on 32 periods of random u
 
 After a plan has been applied, `traffic-drl impact --advice day_advice.json --observed counts.yaml` (or the box under the day result in Signal Studio) compares counted stopped vehicles before and after with the predicted change and says whether it worked, helped less than predicted, made no clear difference, or got worse. It rarely raises a false alarm but needs about 10 counts per period to catch most real improvements (`docs/results_impact_report.md`).
 
+## Windows installer (for markers)
+
+`installer/` builds `SignalStudio_Setup.exe`, a one-click Windows installer that carries its own Python and SUMO, so nothing else
+needs installing. To build it on a Windows PC with Inno Setup 6 installed, run from the project folder:
+`powershell -ExecutionPolicy Bypass -File installer\build_windows.ps1`. It writes `build\SignalStudio_Setup.exe`
+(the same build runs on GitHub: Actions > "Build Windows installer"). After installing, start "Signal Studio" from the Start menu.
+
 ## Results at a glance
 
 The question: *when is a learned signal controller worth it against a simple, well-tuned rule?* All numbers are 100
@@ -101,7 +108,7 @@ scripts/               pool generators, tuning, generalist training/exam, result
 results/               raw experiment outputs, see results/README.md
   comparisons/ sweeps/ training/ tuning/
 figures/               figures used in the report (report/) and early training curves
-docs/                  final report (PDF), result tables, architecture, diagrams, project/ (proposal, deliverables, workflow)
+docs/                  final_report/ (final report PDF and Word), result tables, architecture, diagrams, project/ (proposal, deliverables, workflow)
 poster/                the A1 expo poster (PDF)
 logs/                  weekly logs, one file per week
 tests/                 unit and integration tests
@@ -161,7 +168,7 @@ traffic-drl env-check --config configs/intersection.yaml
 ## Status
 
 All implementation, experiments and the results table are complete (`docs/results_final.md`). The weekly logs in `logs/` record
-what was tried in order, including the dead ends. The final report is `docs/Final_Report_Shruti_Gurung.pdf` and the expo poster is `poster/poster_A1.pdf`.
+what was tried in order, including the dead ends. The final report is `docs/final_report/Final_Report_Shruti_Gurung- Adaptive Traffic Signal Control.pdf` and the expo poster is `poster/poster_A1.pdf`.
 
 Reproduce the headline numbers: `python scripts/build_results.py` rebuilds the table and figure from the saved
 `results_compare_*` folders; `traffic-drl compare` (above) regenerates any single cell on a machine with SUMO.

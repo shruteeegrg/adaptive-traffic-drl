@@ -35,3 +35,4 @@ projects/
 
 # Training run outputs (checkpoints, logs); the chosen model is copied into models/
 runs/
+build/
